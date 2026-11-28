@@ -5,6 +5,7 @@
 #include "DeltaLog.h"
 #include "Service.h"
 
+#include "tom/stats/core/kept_record.h"
 #include "tom/stats/core/stats_service.h"
 
 #include <cstdint>
@@ -23,6 +24,10 @@ namespace
 {
 // While this file exists, every load sets the test change below.
 const std::filesystem::path kTestChangeFile{ "Data/SKSE/Plugins/trials-of-mastery-stats-test-change.txt" };
+
+// While this file exists, every save writes the service's STAT record with a
+// newer record version.
+const std::filesystem::path kTestNewerFile{ "Data/SKSE/Plugins/trials-of-mastery-stats-test-newer.txt" };
 
 // The key of the test's base adjustment and modifier, as another module's
 // key would be.
@@ -151,5 +156,15 @@ void testAfterLoad()
 {
 	applyTestChangeIfAsked();
 	testLogPlayer("after the load");
+}
+
+std::uint32_t testStatsRecordVersion()
+{
+	std::error_code missing;
+	if (!std::filesystem::exists(kTestNewerFile, missing)) {
+		return kStatsRecordVersion;
+	}
+	SKSE::log::warn("Test: the STAT record gets version {}, as from a newer build", kStatsRecordVersion + 1);
+	return kStatsRecordVersion + 1;
 }
 }

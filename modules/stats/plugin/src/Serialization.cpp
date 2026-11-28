@@ -2,6 +2,7 @@
 
 #include "DeltaLog.h"
 #include "Service.h"
+#include "TestHooks.h"
 
 #include "tom/stats/core/kept_record.h"
 #include "tom/stats/core/persistence.h"
@@ -111,10 +112,11 @@ void save(SKSE::SerializationInterface& coSave)
 		SKSE::log::warn("Co-save: no stats service, so the save holds no stats");
 		return;
 	}
-	if (!writeRecord(coSave, kStatsRecordVersion, saved->bytes)) {
+	const std::uint32_t version = testStatsRecordVersion();
+	if (!writeRecord(coSave, version, saved->bytes)) {
 		return;
 	}
-	SKSE::log::info("Co-save: wrote record STAT version {}, format version {}, {} actors, {} bytes", kStatsRecordVersion,
+	SKSE::log::info("Co-save: wrote record STAT version {}, format version {}, {} actors, {} bytes", version,
 		kSaveFormatVersion, saved->actors, saved->bytes.size());
 }
 
