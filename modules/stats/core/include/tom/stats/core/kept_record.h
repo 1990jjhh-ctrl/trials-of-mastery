@@ -1,9 +1,10 @@
 #pragma once
 
-// The co-save record of a session without a stats service (Stats plan, G2;
-// user decision 2026-11-28): when the tables cannot be built, the save's
-// stats record is kept unread at load and written back unchanged at each
-// save, so a later session with working tables reads it again. A revert, at
+// The co-save record a session keeps unread (Stats plan, G2; user decisions
+// 2026-11-28): when the tables cannot be built, the save's stats record is
+// kept unread at load and written back unchanged at each save, so a later
+// session with working tables reads it again. A session with a service does
+// the same with a record of a newer build (newerThanThisBuild). A revert, at
 // a new game or before a load, drops it.
 //
 // The FormIDs in a record written back are those of the original save, as
@@ -17,9 +18,15 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <string>
 
 namespace tom::stats
 {
+
+// The version of the STAT record this build writes and reads. It says how
+// the record is laid out; the bytes carry their own format version
+// (kSaveFormatVersion).
+inline constexpr std::uint32_t kStatsRecordVersion = 1;
 
 // A co-save record as SKSE stores it: its version and its bytes.
 struct SaveRecord
@@ -29,6 +36,14 @@ struct SaveRecord
 
 	bool operator==(const SaveRecord&) const = default;
 };
+
+// Whether a STAT record comes from a newer build: its record version, or the
+// format version its bytes start with, is newer than this build's. If so, the
+// session keeps it unread and writes it back instead of its own stats, so a
+// user who goes back to an older build loses nothing (user decision
+// 2026-11-28). Returns the reason for the log, or nullopt for a record this
+// build reads or rejects, e.g. an older or a malformed one.
+[[nodiscard]] std::optional<std::string> newerThanThisBuild(const SaveRecord& record);
 
 // Holds at most one record. Safe to call from any thread; it takes its own
 // lock, never the service's, and calls nothing while it holds it.
