@@ -1,6 +1,7 @@
 #include "ActorLifecycle.h"
 
-#include "DeltaLog.h"
+#include "AvApplier.h"
+#include "Serialization.h"
 #include "Service.h"
 #include "TestHooks.h"
 
@@ -72,7 +73,7 @@ void followRace(const RE::Actor& actor, std::string_view cause)
 		return;
 	}
 	SKSE::log::info("{}: actor {:08X} is of race {}", cause, id, *race);
-	logDeltas(cause, AvDeltasByActor{ { id, **deltas } });
+	applyAvDeltas(cause, AvDeltasByActor{ { id, **deltas } });
 	testLogPlayer(cause);
 }
 
@@ -134,13 +135,15 @@ void onNewGame()
 		return;
 	}
 	SKSE::log::info("New game: player {:08X} of race {}", id, *race);
-	logDeltas("new game", AvDeltasByActor{ { id, *deltas } });
+	applyAvDeltas("new game", AvDeltasByActor{ { id, *deltas } });
 	testLogPlayer("new game");
 }
 
 void onPostLoadGame()
 {
 	SKSE::log::info("After the load on thread {}", REX::W32::GetCurrentThreadId());
+	// The game has restored the actors' permanent modifiers by now.
+	applyAvDeltas("restore", takeRestoreDeltas());
 	const auto  known = withService([](const StatsService& service) { return service.actorIds(); });
 	const auto* player = RE::PlayerCharacter::GetSingleton();
 	if (!known || player == nullptr) {
@@ -152,7 +155,7 @@ void onPostLoadGame()
 		return;
 	}
 	SKSE::log::info("After the load: {} saved actors, races renewed for {}", known->size(), races.size());
-	logDeltas("after the load", *deltas);
+	applyAvDeltas("after the load", *deltas);
 	testAfterLoad();
 }
 

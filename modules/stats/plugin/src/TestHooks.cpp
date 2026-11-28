@@ -2,7 +2,7 @@
 
 #include "TestHooks.h"
 
-#include "DeltaLog.h"
+#include "AvApplier.h"
 #include "Service.h"
 
 #include "tom/stats/core/kept_record.h"
@@ -95,7 +95,7 @@ void applyTestChangeIfAsked()
 	for (const auto& error : change->errors) {
 		SKSE::log::error("Test change: {}", error);
 	}
-	logDeltas("test change", change->deltas);
+	applyAvDeltas("test change", change->deltas);
 }
 
 std::string keyed(const std::map<std::string, std::int32_t>& amounts)
