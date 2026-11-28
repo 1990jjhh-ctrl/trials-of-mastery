@@ -43,7 +43,16 @@
       "inherits": "skse-clangcl",
       "cacheVariables": {
         "TOM_BUILD_TESTS": "OFF",
-        "TOM_BUILD_PLUGIN": "ON"
+        "TOM_BUILD_PLUGIN": "ON",
+        "TOM_STATS_TEST_HOOKS": "OFF"
+      }
+    },
+    {
+      "name": "plugin-test",
+      "displayName": "SKSE plugin DLLs with the hooks of the in-game checks (never a release)",
+      "inherits": "plugin",
+      "cacheVariables": {
+        "TOM_STATS_TEST_HOOKS": "ON"
       }
     }
   ],
@@ -59,6 +68,10 @@
     {
       "name": "plugin",
       "configurePreset": "plugin"
+    },
+    {
+      "name": "plugin-test",
+      "configurePreset": "plugin-test"
     }
   ],
   "testPresets": [
