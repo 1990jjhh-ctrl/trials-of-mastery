@@ -29,6 +29,10 @@ using Bytes = std::vector<std::uint8_t>;
 // version and rejects any other, older or newer, with an error.
 inline constexpr std::uint32_t kSaveFormatVersion = 1;
 
+// The format version the bytes start with, or nullopt if they are too short
+// to hold one.
+[[nodiscard]] std::optional<std::uint32_t> saveFormatVersion(std::span<const std::uint8_t> bytes);
+
 // Maps an actor's saved ID to its ID in the current game, e.g. a FormID
 // whose load order index changed.
 class ActorIdResolver
