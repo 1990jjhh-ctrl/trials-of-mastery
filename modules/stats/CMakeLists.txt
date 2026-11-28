@@ -40,6 +40,7 @@ if(TOM_BUILD_TESTS)
     add_executable(tom_stats_core_tests
         tests/unit/actor_lifecycle_test.cpp
         tests/unit/actor_stats_test.cpp
+        tests/unit/av_application_test.cpp
         tests/unit/check_test.cpp
         tests/unit/configuration_test.cpp
         tests/unit/curve_parse_test.cpp
