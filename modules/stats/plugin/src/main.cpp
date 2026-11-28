@@ -2,6 +2,7 @@
 
 #include "Messaging.h"
 #include "Serialization.h"
+#include "TestHooks.h"
 
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
@@ -11,6 +12,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	SKSE::Init(a_skse, { .trampoline = true, .trampolineSize = 28 });
 	SKSE::log::info("{} {} loading on Skyrim {}", SKSE::GetPluginName(),
 		SKSE::GetPluginVersion().string("."), a_skse->RuntimeVersion().string("."));
+	tom::stats::testLogBuild();
 
 	if (!tom::stats::registerMessageListener()) {
 		SKSE::log::critical("Could not register the SKSE message listener");
