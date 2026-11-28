@@ -3,9 +3,14 @@
 #include <cstdint>
 #include <string_view>
 
+namespace RE
+{
+class Actor;
+}
+
 namespace tom::stats
 {
-// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md). Only a
+// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md, G3.md). Only a
 // test build has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in
 // every other build they do nothing (NoTestHooks.cpp).
 
@@ -25,4 +30,9 @@ void testLogPlayer(std::string_view when);
 // kStatsRecordVersion, or one more while the file kTestNewerFile names exists,
 // so the next load sees a record of a newer build.
 [[nodiscard]] std::uint32_t testStatsRecordVersion();
+
+// Logs the actor's Health, Magicka and Stamina as the game holds them: the
+// value, the base and each modifier, with `when` in each line. The AvApplier
+// calls it right after it applied the actor's AvDeltas, on the same thread.
+void testLogActorValues(std::string_view when, RE::Actor& actor);
 }

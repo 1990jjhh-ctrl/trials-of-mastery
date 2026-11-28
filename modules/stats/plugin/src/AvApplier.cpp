@@ -1,6 +1,7 @@
 #include "AvApplier.h"
 
 #include "Serialization.h"
+#include "TestHooks.h"
 
 #include <cmath>
 #include <optional>
@@ -72,6 +73,7 @@ void applyToActor(std::string_view cause, RE::FormID id, const std::vector<AvDel
 	for (const auto& delta : deltas) {
 		applyDelta(cause, *actor, delta);
 	}
+	testLogActorValues(cause, *actor);
 }
 }
 
