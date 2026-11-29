@@ -3,20 +3,28 @@
 #include "TestHooks.h"
 
 #include "AvApplier.h"
+#include "CsfSkills.h"
 #include "Service.h"
 
 #include "tom/stats/core/kept_record.h"
 #include "tom/stats/core/stats_service.h"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <fstream>
+#include <limits>
 #include <map>
+#include <mutex>
+#include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace tom::stats
@@ -29,6 +37,10 @@ const std::filesystem::path kTestChangeFile{ "Data/SKSE/Plugins/trials-of-master
 // While this file exists, every save writes the service's STAT record with a
 // newer record version.
 const std::filesystem::path kTestNewerFile{ "Data/SKSE/Plugins/trials-of-mastery-stats-test-newer.txt" };
+
+// While this file exists, closing a menu runs its CSF commands once for each
+// change of the file.
+const std::filesystem::path kTestCsfFile{ "Data/SKSE/Plugins/trials-of-mastery-stats-test-csf.txt" };
 
 // The key of the test's base adjustment and modifier, as another module's
 // key would be.
@@ -98,6 +110,112 @@ void applyTestChangeIfAsked()
 	}
 	applyAvDeltas("test change", change->deltas);
 }
+
+// One line of kTestCsfFile.
+struct CsfCommand
+{
+	std::string verb;
+	std::string skill;
+	double      amount = 0.0;
+};
+
+// Whether the amount converts to the argument of CSF's interface: a finite
+// float magnitude, or a whole count of 0 to UINT32_MAX. A conversion of
+// anything else would be undefined. max is in parentheses, since windows.h
+// defines it as a macro.
+bool convertible(const CsfCommand& command)
+{
+	if (command.verb == "advance") {
+		return std::isfinite(command.amount) && std::abs(command.amount) <= (std::numeric_limits<float>::max)();
+	}
+	return command.amount >= 0.0 && command.amount <= (std::numeric_limits<std::uint32_t>::max)() &&
+	       std::trunc(command.amount) == command.amount;
+}
+
+std::vector<CsfCommand> readCsfCommands()
+{
+	std::ifstream           file(kTestCsfFile);
+	std::vector<CsfCommand> commands;
+	for (std::string line; std::getline(file, line);) {
+		std::istringstream words(line);
+		CsfCommand         command;
+		if (!(words >> command.verb >> command.skill >> command.amount) ||
+			(command.verb != "advance" && command.verb != "increment")) {
+			SKSE::log::error(
+				"Test CSF command \"{}\": not \"advance <skill> <magnitude>\" or "
+				"\"increment <skill> <count>\"; skipped",
+				line);
+			continue;
+		}
+		if (!convertible(command)) {
+			SKSE::log::error(
+				"Test CSF command \"{}\": {} is not a finite magnitude or a whole count of 0 to {}; skipped", line,
+				command.amount, (std::numeric_limits<std::uint32_t>::max)());
+			continue;
+		}
+		commands.push_back(std::move(command));
+	}
+	return commands;
+}
+
+void runCsfCommand(const CsfCommand& command)
+{
+	SKSE::log::info("Test CSF command: {} {} {} through CSF's interface on thread {}", command.verb, command.skill,
+		command.amount, REX::W32::GetCurrentThreadId());
+	const bool called = command.verb == "advance" ?
+	                        advanceCsfSkill(command.skill, static_cast<float>(command.amount)) :
+	                        incrementCsfSkill(command.skill, static_cast<std::uint32_t>(command.amount));
+	if (!called) {
+		SKSE::log::error("Test CSF command: CSF's interface was not received; not run");
+	}
+}
+
+// Runs kTestCsfFile's commands when a menu closes and the file changed since
+// the last run.
+class CsfCommands final : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
+{
+public:
+	RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* event,
+		RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
+	{
+		if (event == nullptr || event->opening || !changed()) {
+			return RE::BSEventNotifyControl::kContinue;
+		}
+		auto commands = readCsfCommands();
+		SKSE::log::info("Test: {} closed, running the {} CSF command(s) of {} in a task", event->menuName.c_str(),
+			commands.size(), kTestCsfFile.string());
+		// Through the task queue, as in the S7 run, whose CSF commands ran
+		// on the thread that runs SKSE's tasks.
+		SKSE::GetTaskInterface()->AddTask([commands = std::move(commands)] {
+			for (const auto& command : commands) {
+				runCsfCommand(command);
+			}
+		});
+		return RE::BSEventNotifyControl::kContinue;
+	}
+
+private:
+	// Whether the file exists and changed since the last call that said so.
+	bool changed()
+	{
+		std::error_code missing;
+		const auto      time = std::filesystem::last_write_time(kTestCsfFile, missing);
+		if (missing) {
+			return false;
+		}
+		const std::scoped_lock lock(mutex_);
+		if (stamp_ == time) {
+			return false;
+		}
+		stamp_ = time;
+		return true;
+	}
+
+	std::mutex                                     mutex_;
+	std::optional<std::filesystem::file_time_type> stamp_;
+};
+
+CsfCommands g_csfCommands;
 
 std::string keyed(const std::map<std::string, std::int32_t>& amounts)
 {
@@ -180,5 +298,11 @@ std::uint32_t testStatsRecordVersion()
 	}
 	SKSE::log::warn("Test: the STAT record gets version {}, as from a newer build", kStatsRecordVersion + 1);
 	return kStatsRecordVersion + 1;
+}
+
+void testRegisterCsfCommands()
+{
+	RE::UI::GetSingleton()->AddEventSink<RE::MenuOpenCloseEvent>(&g_csfCommands);
+	SKSE::log::info("Test: closing a menu runs the CSF commands of {} once it changed", kTestCsfFile.string());
 }
 }

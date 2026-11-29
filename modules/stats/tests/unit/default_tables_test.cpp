@@ -201,6 +201,18 @@ TEST_CASE("the schemas and buildTables ship the same names", "[tables][data][sch
 	CHECK(enumNames(stats, "/$defs/namedEffect/properties/named/enum") == setOf(tom::stats::namedEffectNames()));
 }
 
+TEST_CASE("the vanilla skills are in the order of the game's actor values", "[tables]")
+{
+	// OneHanded is actor value 6, Enchanting 23; the plugin indexes the list
+	// by the actor value minus 6.
+	const std::vector<std::string_view> inGameOrder{ "OneHanded", "TwoHanded", "Archery", "Block", "Smithing",
+		"HeavyArmor", "LightArmor", "Pickpocket", "Lockpicking", "Sneak", "Alchemy", "Speech", "Alteration",
+		"Conjuration", "Destruction", "Illusion", "Restoration", "Enchanting" };
+	const auto                          skills = tom::stats::vanillaSkills();
+
+	CHECK(std::vector<std::string_view>(skills.begin(), skills.end()) == inGameOrder);
+}
+
 TEST_CASE("the shipped skills hold the default mapping of ST-27", "[tables][data]")
 {
 	const std::map<std::string, std::pair<std::string, std::string>> expected{

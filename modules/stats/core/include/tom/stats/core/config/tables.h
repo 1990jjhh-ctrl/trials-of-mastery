@@ -157,7 +157,9 @@ enum class Table
 // The table's folder name under data/, e.g. "stats".
 [[nodiscard]] std::string_view folderName(Table table);
 
-// The names the module ships, which need no namespace (ST-27).
+// The names the module ships, which need no namespace (ST-27). The vanilla
+// skills are in the order of the game's actor values, from OneHanded (6) to
+// Enchanting (23), so the plugin names a skill by its actor value from here.
 [[nodiscard]] std::span<const std::string_view> vanillaSkills();
 [[nodiscard]] std::span<const std::string_view> builtInActions();  // the actions the module hooks (ST-15)
 [[nodiscard]] std::span<const std::string_view> namedEffectNames();
