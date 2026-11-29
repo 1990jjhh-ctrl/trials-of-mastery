@@ -334,6 +334,12 @@ public:
 	// an error. Fails for an unknown player.
 	[[nodiscard]] std::expected<std::vector<AvDelta>, Error> trainSkillLevelUp(const std::string& skill, std::int32_t levelReached);
 
+	// The split of trainSkillLevelUp() for the skill reaching levelReached,
+	// for the plugin's log: skillLevelUpXp() with the service's tables and
+	// XP modifiers, before trainSkillLevelUp() leaves out what it does not
+	// add. Empty for an unmapped skill.
+	[[nodiscard]] std::vector<StatXp> skillLevelUpSplit(const std::string& skill, std::int32_t levelReached) const;
+
 	// Trains the player's stats for the action with its input, e.g. the
 	// weapon weight or the money value (ST-15, ST-16): addXp() of
 	// actionTrainingXp() with the service's tables and XP modifiers, with

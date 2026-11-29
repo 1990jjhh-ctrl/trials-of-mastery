@@ -497,6 +497,11 @@ std::expected<std::vector<AvDelta>, Error> StatsService::trainSkillLevelUp(const
 	});
 }
 
+std::vector<StatXp> StatsService::skillLevelUpSplit(const std::string& skill, std::int32_t levelReached) const
+{
+	return tom::stats::skillLevelUpXp(tables_.skills, xpModifiers_, skill, levelReached);
+}
+
 std::expected<std::vector<AvDelta>, Error> StatsService::applyTraining(const std::string& action, double input)
 {
 	if (!tables_.actions.contains(action)) {

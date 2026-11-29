@@ -36,6 +36,7 @@ using tom::stats::StatAscendedEvent;
 using tom::stats::StatReading;
 using tom::stats::StatsService;
 using tom::stats::StatValue;
+using tom::stats::StatXp;
 using tom::stats::XpGainedEvent;
 using tom::stats::XpModifierKind;
 
@@ -218,6 +219,19 @@ TEST_CASE("XP modifiers change the stat XP of the next skill level-up until remo
 	stats.removeXpModifier("Professions", XpModifierKind::SkillLevelUpStatXp, "Block");
 	REQUIRE(stats.trainSkillLevelUp("Block", 5));
 	CHECK(stats.read(kPlayer, kCon)->xp == 90.0 + 5.0);
+}
+
+TEST_CASE("the split of a skill level-up is what the level-up trains, and changes nothing", "[stats_service][training]")
+{
+	StatsService stats = trainingService();
+	REQUIRE(stats.setXpModifier("Professions", XpModifierKind::SkillLevelUpStatXp, "OneHanded", 1.0));
+
+	CHECK(stats.skillLevelUpSplit("OneHanded", 40) == std::vector<StatXp>{ { .stat = kCon, .xp = 60.0 }, { .stat = kEnd, .xp = 20.0 } });
+	CHECK(stats.skillLevelUpSplit("Smithing", 40).empty());
+	CHECK(stats.read(kPlayer, kCon) == StatReading{ .base = 10, .effective = 10.0 });
+
+	REQUIRE(stats.trainSkillLevelUp("OneHanded", 40));
+	CHECK(stats.read(kPlayer, kEnd)->xp == 20.0);
 }
 
 TEST_CASE("an action through the service trains the player's stats by its curves", "[stats_service][training]")
