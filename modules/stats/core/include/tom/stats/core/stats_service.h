@@ -294,6 +294,10 @@ public:
 	// points nor for advancing.
 	void onPlayerLevelUp(std::int32_t newLevel);
 
+	// Whether onPlayerLevelUp(newLevel) advances the player's stats now:
+	// unless advancing is claimed, at a positive multiple of N (ST-6).
+	[[nodiscard]] bool advancesAt(std::int32_t newLevel) const;
+
 	// Claims point assignment for owner (ST-22): the stat box then shows only
 	// "OK", and the owner assigns the points. Returns false for an empty
 	// owner.

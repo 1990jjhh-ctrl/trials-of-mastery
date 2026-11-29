@@ -418,11 +418,16 @@ void StatsService::onPlayerLevelUp(std::int32_t newLevel)
 {
 	pendingPoints_ = saturatingAdd(pendingPoints_, freePointsPerLevelUp_);
 	notify(&EventSink::levelUpPointsGranted, LevelUpPointsGrantedEvent{ .level = newLevel, .points = freePointsPerLevelUp_, .pending = pendingPoints_ });
-	if (advancingClaimed() || newLevel < 1 || newLevel % n_ != 0) {
+	if (!advancesAt(newLevel)) {
 		return;
 	}
 	// Without the player there is nothing to advance.
 	(void)advanceAll(player_);
+}
+
+bool StatsService::advancesAt(std::int32_t newLevel) const
+{
+	return !advancingClaimed() && newLevel >= 1 && newLevel % n_ == 0;
 }
 
 bool StatsService::claimPointAssignment(const std::string& owner)
