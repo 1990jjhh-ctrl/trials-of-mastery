@@ -9,7 +9,8 @@ namespace tom::stats
 {
 // Skill level-up training (ST-14, ST-16, ST-17; Stats plan, G4): each level a
 // skill reaches gives the player's stats XP equal to the level, split by the
-// skills table. The vanilla skills' sink is here.
+// skills table. The vanilla skills' sink is here, the Custom Skills Framework
+// skills' one in CsfSkills.h.
 
 // Trains the player's stats for the skill reaching each of `levels`, in
 // order, through StatsService::trainSkillLevelUp(); `skill` is its key in the

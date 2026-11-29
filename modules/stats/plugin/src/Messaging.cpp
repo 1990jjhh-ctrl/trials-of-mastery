@@ -1,6 +1,7 @@
 #include "Messaging.h"
 
 #include "ActorLifecycle.h"
+#include "CsfSkills.h"
 #include "GameConfig.h"
 #include "LevelUpHook.h"
 #include "SkillTraining.h"
@@ -49,12 +50,16 @@ void onDataLoaded()
 		SKSE::log::error("The vanilla LevelUp menu is not replaced");
 	}
 	registerSkillIncreaseSink();
+	installCsfSkillHooks();
 }
 
 void onMessage(Messaging::Message* message)
 {
 	SKSE::log::info("SKSE message {} ({})", messageName(message->type), message->type);
 	switch (message->type) {
+	case Messaging::kPostLoad:
+		registerCsfListener();
+		return;
 	case Messaging::kDataLoaded:
 		onDataLoaded();
 		return;
