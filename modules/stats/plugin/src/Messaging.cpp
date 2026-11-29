@@ -3,6 +3,7 @@
 #include "ActorLifecycle.h"
 #include "GameConfig.h"
 #include "LevelUpHook.h"
+#include "SkillTraining.h"
 
 #include <cstdint>
 #include <string_view>
@@ -47,6 +48,7 @@ void onDataLoaded()
 	if (!installLevelUpHook()) {
 		SKSE::log::error("The vanilla LevelUp menu is not replaced");
 	}
+	registerSkillIncreaseSink();
 }
 
 void onMessage(Messaging::Message* message)

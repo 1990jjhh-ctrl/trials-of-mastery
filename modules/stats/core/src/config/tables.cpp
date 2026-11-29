@@ -22,7 +22,8 @@ namespace
 using nlohmann::json;
 using Pointer = json::json_pointer;
 
-// The vanilla skills, as the skills and actions tables name them.
+// The vanilla skills, as the skills and actions tables name them, in the
+// order of the game's actor values (vanillaSkills()).
 constexpr std::array<std::string_view, 18> kVanillaSkills{ "OneHanded", "TwoHanded", "Archery", "Block", "Smithing",
 	"HeavyArmor", "LightArmor", "Pickpocket", "Lockpicking", "Sneak", "Alchemy", "Speech", "Alteration", "Conjuration",
 	"Destruction", "Illusion", "Restoration", "Enchanting" };

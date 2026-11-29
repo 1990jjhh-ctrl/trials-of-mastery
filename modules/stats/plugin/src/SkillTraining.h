@@ -1,0 +1,27 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace tom::stats
+{
+// Skill level-up training (ST-14, ST-16, ST-17; Stats plan, G4): each level a
+// skill reaches gives the player's stats XP equal to the level, split by the
+// skills table. The vanilla skills' sink is here.
+
+// Trains the player's stats for the skill reaching each of `levels`, in
+// order, through StatsService::trainSkillLevelUp(); `skill` is its key in the
+// skills table. Logs the split of each level and the thread, then applies the
+// AvDeltas on this thread after withService() returned (AvApplier.h), so
+// none while the save's STAT record is kept. `cause` names the event in the
+// log. Without a stats service it only logs.
+void trainSkillLevels(std::string_view cause, const std::string& skill, const std::vector<std::int32_t>& levels);
+
+// Registers the sink of the vanilla skills' SkillIncrease::Event, which the
+// game sends once per level, also above 100 (Stats plan, S7 result). The
+// level reached is the skill's base actor value: the level the event leaves
+// in PlayerSkills did not change in the S7 run. Call once, at kDataLoaded.
+void registerSkillIncreaseSink();
+}
