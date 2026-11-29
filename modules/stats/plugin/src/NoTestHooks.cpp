@@ -2,6 +2,10 @@
 
 #include "TestHooks.h"
 
+#include "tom/stats/core/kept_record.h"
+
+#include <cstdint>
+
 namespace tom::stats
 {
 void testLogBuild() {}
@@ -9,4 +13,9 @@ void testLogBuild() {}
 void testAfterLoad() {}
 
 void testLogPlayer(std::string_view /*when*/) {}
+
+std::uint32_t testStatsRecordVersion()
+{
+	return kStatsRecordVersion;
+}
 }

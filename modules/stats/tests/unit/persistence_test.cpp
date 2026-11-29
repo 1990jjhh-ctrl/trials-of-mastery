@@ -34,6 +34,7 @@ using tom::stats::initStat;
 using tom::stats::kRaceAdjustmentKey;
 using tom::stats::kSaveFormatVersion;
 using tom::stats::restore;
+using tom::stats::saveFormatVersion;
 using tom::stats::SaveState;
 using tom::stats::serialize;
 using tom::stats::Settings;
@@ -188,6 +189,14 @@ TEST_CASE("the bytes start with the format version", "[persistence][version]")
 	CHECK(bytes[1] == 0);
 	CHECK(bytes[2] == 0);
 	CHECK(bytes[3] == 0);
+}
+
+TEST_CASE("the format version is read from the first four bytes", "[persistence][version]")
+{
+	CHECK(saveFormatVersion(serialize(service())) == kSaveFormatVersion);
+	CHECK(saveFormatVersion(Bytes{ 0x02, 0x01, 0x00, 0x80, 0xFF }) == 0x80000102U);
+	CHECK(saveFormatVersion(Bytes{ 0x01, 0x00, 0x00 }) == std::nullopt);
+	CHECK(saveFormatVersion(Bytes{}) == std::nullopt);
 }
 
 TEST_CASE("other format versions are rejected explicitly", "[persistence][version]")

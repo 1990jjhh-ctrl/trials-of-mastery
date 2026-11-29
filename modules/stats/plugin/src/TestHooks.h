@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 
 namespace tom::stats
@@ -19,4 +20,9 @@ void testAfterLoad();
 // Logs everything the service holds for the player, its contributions
 // included, with `when` in each line.
 void testLogPlayer(std::string_view when);
+
+// The version a save gives the STAT record it writes from the service:
+// kStatsRecordVersion, or one more while the file kTestNewerFile names exists,
+// so the next load sees a record of a newer build.
+[[nodiscard]] std::uint32_t testStatsRecordVersion();
 }

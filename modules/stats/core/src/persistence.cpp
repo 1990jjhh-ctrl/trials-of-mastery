@@ -365,15 +365,18 @@ bool BoundedDomReader::open(json container)
 	return true;
 }
 
-[[nodiscard]] std::uint32_t readVersion(std::span<const std::uint8_t> bytes)
+}
+
+std::optional<std::uint32_t> saveFormatVersion(std::span<const std::uint8_t> bytes)
 {
+	if (bytes.size() < kVersionSize) {
+		return std::nullopt;
+	}
 	std::uint32_t version = 0;
 	for (std::size_t i = 0; i < kVersionSize; ++i) {
 		version |= std::uint32_t{ bytes[i] } << (8 * i);
 	}
 	return version;
-}
-
 }
 
 Bytes serialize(const StatsService& service)
@@ -404,13 +407,13 @@ Bytes serialize(const StatsService& service)
 
 std::expected<SaveState, Error> deserialize(std::span<const std::uint8_t> bytes, ActorIdResolver& resolver)
 {
-	if (bytes.size() < kVersionSize) {
+	const auto version = saveFormatVersion(bytes);
+	if (!version) {
 		return rejected("the save data is too short to hold a format version");
 	}
-	const std::uint32_t version = readVersion(bytes);
-	if (version != kSaveFormatVersion) {
+	if (*version != kSaveFormatVersion) {
 		return rejected(std::format("save format version {} is not supported; this build reads version {} only",
-			version, kSaveFormatVersion));
+			*version, kSaveFormatVersion));
 	}
 	// Nothing may escape: in game, an exception here would end the game on
 	// a corrupt co-save.

@@ -2,6 +2,7 @@
 
 #include "DeltaLog.h"
 #include "Service.h"
+#include "TestHooks.h"
 
 #include "tom/stats/core/kept_record.h"
 #include "tom/stats/core/persistence.h"
@@ -27,11 +28,9 @@ constexpr std::uint32_t fourCharacterCode(const char (&code)[5])
 }
 
 // The plugin's ID in the co-save and its one record, which holds the bytes of
-// serialize(). The record's version says how the record is laid out; the
-// bytes carry their own format version (kSaveFormatVersion).
+// serialize(), with version kStatsRecordVersion.
 constexpr std::uint32_t kUniqueId = fourCharacterCode("TMST");
 constexpr std::uint32_t kStatsRecord = fourCharacterCode("STAT");
-constexpr std::uint32_t kStatsRecordVersion = 1;
 
 // Maps a saved FormID to the current one through SKSE, which knows the load
 // order of the save and of this game. A FormID of a plugin that is no longer
@@ -55,7 +54,8 @@ private:
 	const SKSE::SerializationInterface& coSave_;
 };
 
-// The save's stats record while there is no service (kept_record.h).
+// The save's stats record while there is no service or while it comes from a
+// newer build (kept_record.h).
 KeptRecord g_keptRecord;
 
 [[nodiscard]] bool hasService()
@@ -77,17 +77,19 @@ KeptRecord g_keptRecord;
 	return true;
 }
 
-// Without a service, the record the load kept goes back unchanged.
-void saveKeptRecord(SKSE::SerializationInterface& coSave)
+// The record the load kept goes back unchanged, instead of this session's
+// stats.
+void saveKeptRecord(SKSE::SerializationInterface& coSave, const SaveRecord& kept)
 {
-	const auto kept = g_keptRecord.current();
-	if (!kept) {
-		SKSE::log::warn("Co-save: no stats service, so the save holds no stats");
+	if (!writeRecord(coSave, kept.version, kept.bytes)) {
 		return;
 	}
-	if (writeRecord(coSave, kept->version, kept->bytes)) {
-		SKSE::log::info("Co-save: no service: wrote the kept STAT record back");
+	if (const auto newer = newerThanThisBuild(kept)) {
+		SKSE::log::warn("Co-save: {}; wrote it back unchanged ({} bytes), this session's stats are not saved", *newer,
+			kept.bytes.size());
+		return;
 	}
+	SKSE::log::info("Co-save: no service: wrote the kept STAT record back");
 }
 
 struct SavedStats
@@ -99,17 +101,22 @@ struct SavedStats
 void save(SKSE::SerializationInterface& coSave)
 {
 	SKSE::log::info("Co-save: saving on thread {}", REX::W32::GetCurrentThreadId());
+	if (const auto kept = g_keptRecord.current()) {
+		saveKeptRecord(coSave, *kept);
+		return;
+	}
 	const auto saved = withService([](const StatsService& service) {
 		return SavedStats{ .bytes = serialize(service), .actors = service.actorIds().size() };
 	});
 	if (!saved) {
-		saveKeptRecord(coSave);
+		SKSE::log::warn("Co-save: no stats service, so the save holds no stats");
 		return;
 	}
-	if (!writeRecord(coSave, kStatsRecordVersion, saved->bytes)) {
+	const std::uint32_t version = testStatsRecordVersion();
+	if (!writeRecord(coSave, version, saved->bytes)) {
 		return;
 	}
-	SKSE::log::info("Co-save: wrote record STAT version {}, format version {}, {} actors, {} bytes", kStatsRecordVersion,
+	SKSE::log::info("Co-save: wrote record STAT version {}, format version {}, {} actors, {} bytes", version,
 		kSaveFormatVersion, saved->actors, saved->bytes.size());
 }
 
@@ -163,6 +170,30 @@ void keepRecord(SKSE::SerializationInterface& coSave, std::uint32_t version, std
 	SKSE::log::warn("Co-save: no service: kept the STAT record ({} bytes) unread", length);
 }
 
+// With a service, the record is restored, or kept unread if it comes from a
+// newer build.
+void readStatsRecord(SKSE::SerializationInterface& coSave, std::uint32_t version, std::uint32_t length)
+{
+	Bytes bytes(length);
+	if (!readRecord(coSave, bytes)) {
+		return;
+	}
+	SaveRecord record{ .version = version, .bytes = std::move(bytes) };
+	if (const auto newer = newerThanThisBuild(record)) {
+		g_keptRecord.keep(std::move(record));
+		SKSE::log::warn("Co-save: {}; kept unread, this session's stats are not saved", *newer);
+		return;
+	}
+	if (version != kStatsRecordVersion) {
+		SKSE::log::error(
+			"Co-save: record STAT version {} is not supported, this build reads version {}; the "
+			"save's stats are not restored",
+			version, kStatsRecordVersion);
+		return;
+	}
+	restoreRecord(coSave, record.bytes);
+}
+
 void load(SKSE::SerializationInterface& coSave)
 {
 	SKSE::log::info("Co-save: loading on thread {}", REX::W32::GetCurrentThreadId());
@@ -179,17 +210,7 @@ void load(SKSE::SerializationInterface& coSave)
 			keepRecord(coSave, version, length);
 			continue;
 		}
-		if (version != kStatsRecordVersion) {
-			SKSE::log::error(
-				"Co-save: record STAT version {} is not supported, this build reads version {}; the "
-				"save's stats are not restored",
-				version, kStatsRecordVersion);
-			continue;
-		}
-		Bytes bytes(length);
-		if (readRecord(coSave, bytes)) {
-			restoreRecord(coSave, bytes);
-		}
+		readStatsRecord(coSave, version, length);
 	}
 }
 
