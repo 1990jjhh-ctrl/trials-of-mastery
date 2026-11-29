@@ -1117,7 +1117,7 @@ Not covered:
   - CSF skills: a listener for the sender `"CustomSkills"`, registered at `kPostLoad`, takes CSF's interface (version 1; another version is logged and the CSF path stays off) and registers a sink on dispatcher 0, `SkillIncreaseEvent`. The event carries only the skill ID and is sent once per `Advance` call, which can cross several levels. ST-14 gives stat XP equal to each level reached, so the sink calls `trainSkillLevelUp` once for each level after the one the skill had before that `Advance` call, up to its level now.
   - The level before comes from the `Advance` caller hooks, which G4 installs: the five direct calls of `Advance` in CSF 3.2.0 ([S7 result](#s7-result)), each replaced by a call that records the skill's level (its level global, `Skill`+0x40) and whether the caller is a use, then calls `Advance`. A level set without skill XP (console `set`, another mod writing the global) runs no `Advance`, so it is never counted, as [ST-16](PRD.md#74-training-and-actions) requires. A comparison of the levels before and after the call inside the caller hook, without the event, is an equivalent. A `SkillIncreaseEvent` outside a hooked call trains nothing and is logged.
   - The caller hooks own the CSF version check that G6 reuses: `Advance` and its callers are found by scanning `CustomSkills.dll` and compared with the 3.2.0 RVAs, and the `Skill` offsets (ID at +0 as an MSVC `std::string`, level global at +0x40) are used only when they match. Anything else is logged and the CSF path stays off. They are written into the second trampoline near `CustomSkills.dll` (see G6), which G4 allocates.
-  - The CSF skill key comes from one helper, by [§7.8](PRD.md#78-configuration) (assumption 9). It needs the CSF config file that defines each skill; G4 finds where CSF reads those files.
+  - The CSF skill key comes from one helper, by [§7.8](PRD.md#78-configuration) (assumption 9). It needs the CSF config file that defines each skill; where CSF 3.2.0 reads those files and how they are parsed is in [csf_skills.h](../../modules/stats/core/include/tom/stats/core/csf_skills.h). Which skills get no key (legacy configs, a skill ID two configs define) and what is logged then is set by [§7.8](PRD.md#78-configuration); [CsfSkills.cpp](../../modules/stats/plugin/src/CsfSkills.cpp) logs the warning.
 - **Verification:** `in-game` plus `log`:
   - `advskill` on One-Handed logs the split; an unmapped skill gives nothing;
   - One-Handed above 100 (Beyond Mastery's Legendary, Upgrade, as in the S7 run) trains once per level with the base actor value as the level;
@@ -1125,6 +1125,11 @@ Not covered:
   - `set SkyrimAcrobaticsLevel to 50` trains nothing, and the next `AdvanceSkill` that reaches 51 trains level 51 only;
   - the install log names the CSF interface version, the dispatcher sink and the five `Advance` callers (four uses, one grant).
 - **Depends on:** G1, C7a. S7 is done ([S7 result](#s7-result)). The split depends on OQ-3.
+- **Status:** merged (#64). The in-game steps are in [G4.md](../../modules/stats/tests/ingame/G4.md).
+- **Follow-ups** (from #64, no task of their own; whichever task next changes the file takes them):
+  - The XP and AvDelta values in the log are printed with `{:+}`, which shows a `double` in full, e.g. `+0.009999999999999998`: in [SkillTraining.cpp](../../modules/stats/plugin/src/SkillTraining.cpp) (G4) and [AvApplier.cpp](../../modules/stats/plugin/src/AvApplier.cpp) (G3). A fixed precision would read better.
+  - `advanceCsfSkill` and `incrementCsfSkill` ([CsfSkills.h](../../modules/stats/plugin/src/CsfSkills.h)) are compiled into the release DLL, although only the test hooks (`TOM_STATS_TEST_HOOKS`, [TestHooks.h](../../modules/stats/plugin/src/TestHooks.h)) call them.
+  - Nothing caps how many levels one CSF `Advance` call trains: both the `SkillIncreaseEvent` sink and the `Advance` caller hook's path for levels reached without that event call `trainSkillLevels` ([SkillTraining.cpp](../../modules/stats/plugin/src/SkillTraining.cpp)), which trains every level crossed, however many that are.
 
 #### G5 Level-up handling
 
