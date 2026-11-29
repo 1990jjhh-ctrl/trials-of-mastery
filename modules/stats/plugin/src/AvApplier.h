@@ -15,7 +15,10 @@ namespace tom::stats
 // Each AvDelta is the difference the service's stored contribution just took,
 // and the save holds both the permanent modifiers and those contributions. So
 // every AvDelta is applied exactly once, and nothing else is: neither the
-// stored contributions at a load nor anything at a revert.
+// stored contributions at a load nor anything at a revert. While the session
+// keeps the save's STAT record (Serialization.h), none is applied at all: its
+// stats are not saved, the game's permanent modifiers are, and they must stay
+// at the kept record's contributions.
 //
 // Threads: the AvDeltas are applied on the thread the game calls the plugin
 // on, after withService() returned, never under its lock (Service.h). In the

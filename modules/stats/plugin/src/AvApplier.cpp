@@ -1,5 +1,7 @@
 #include "AvApplier.h"
 
+#include "Serialization.h"
+
 #include <cmath>
 #include <optional>
 #include <string>
@@ -47,6 +49,16 @@ void applyDelta(std::string_view cause, RE::Actor& actor, const AvDelta& change)
 		actor.GetActorValueModifier(permanent, *actorValue));
 }
 
+void logNotApplied(std::string_view cause, RE::FormID id, const std::vector<AvDelta>& deltas)
+{
+	for (const auto& delta : deltas) {
+		SKSE::log::info(
+			"AvDelta {}: actor {:08X} {} {:+} not applied, the save's STAT record is kept (its stats are not saved "
+			"this session)",
+			cause, id, delta.actorValue, delta.delta);
+	}
+}
+
 void applyToActor(std::string_view cause, RE::FormID id, const std::vector<AvDelta>& deltas)
 {
 	auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
@@ -65,7 +77,15 @@ void applyToActor(std::string_view cause, RE::FormID id, const std::vector<AvDel
 
 void applyAvDeltas(std::string_view cause, const AvDeltasByActor& deltas)
 {
+	// While the save's STAT record is kept, this session's stats are not
+	// saved, but the game's permanent modifiers are: changed, they would no
+	// longer match the kept record's contributions.
+	const bool kept = keepsStatsRecord();
 	for (const auto& [id, changes] : deltas) {
+		if (kept) {
+			logNotApplied(cause, id, changes);
+			continue;
+		}
 		applyToActor(cause, id, changes);
 	}
 }

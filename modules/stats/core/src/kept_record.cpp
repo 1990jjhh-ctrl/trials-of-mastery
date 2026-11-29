@@ -43,4 +43,10 @@ std::optional<SaveRecord> KeptRecord::current() const
 	return record_;
 }
 
+bool KeptRecord::holdsRecord() const
+{
+	const std::scoped_lock lock(mutex_);
+	return record_.has_value();
+}
+
 }

@@ -266,6 +266,11 @@ AvDeltasByActor takeRestoreDeltas()
 	return g_restoreDeltas.take();
 }
 
+bool keepsStatsRecord()
+{
+	return g_keptRecord.holdsRecord();
+}
+
 void registerSerialization()
 {
 	const auto* coSave = SKSE::GetSerializationInterface();

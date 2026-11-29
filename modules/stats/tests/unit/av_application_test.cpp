@@ -11,6 +11,7 @@
 #include "tom/stats/core/config/tables.h"
 #include "tom/stats/core/curve.h"
 #include "tom/stats/core/effects.h"
+#include "tom/stats/core/kept_record.h"
 #include "tom/stats/core/persistence.h"
 #include "tom/stats/core/stats_service.h"
 
@@ -33,9 +34,13 @@ using tom::stats::AvDeltasByActor;
 using tom::stats::Bytes;
 using tom::stats::deserialize;
 using tom::stats::ensureActor;
+using tom::stats::KeptRecord;
+using tom::stats::kStatsRecordVersion;
 using tom::stats::LinearCurve;
+using tom::stats::newerThanThisBuild;
 using tom::stats::renewAfterLoad;
 using tom::stats::restore;
+using tom::stats::SaveRecord;
 using tom::stats::serialize;
 using tom::stats::Settings;
 using tom::stats::StatsService;
@@ -69,6 +74,14 @@ void applyToGame(Modifiers& game, const AvDeltasByActor& deltas)
 void applyToGame(Modifiers& game, ActorId actor, const std::vector<tom::stats::AvDelta>& deltas)
 {
 	applyToGame(game, AvDeltasByActor{ { actor, deltas } });
+}
+
+// applyToGame() as the game layer does it while a STAT record is kept: not at all.
+void applyUnlessKept(Modifiers& game, const KeptRecord& kept, const AvDeltasByActor& deltas)
+{
+	if (!kept.holdsRecord()) {
+		applyToGame(game, deltas);
+	}
 }
 
 double amountOf(const Amounts& amounts, const std::string& actorValue)
@@ -254,4 +267,41 @@ TEST_CASE("a load of a save without stats applies the race adjustments once", "[
 
 	checkInSync(game, stats);
 	CHECK_THAT(game[kPlayer]["Health"], WithinAbs(above(kHealthCurve, 2.0), 1e-9));
+}
+
+TEST_CASE("while a newer save's STAT record is kept, no AvDelta changes the game", "[av_application][kept_record]")
+{
+	// A newer build saved the game with its own contributions.
+	Modifiers    game;
+	StatsService newer = playedSession(game);
+	const Save   saved = saveGame(game, newer);
+	// This build keeps the record unread, so its service has no actors, and
+	// the load adds the player with its race's adjustments.
+	game = saved.game;
+	KeptRecord kept;
+	kept.keep(SaveRecord{ .version = kStatsRecordVersion + 1, .bytes = saved.coSave });
+	REQUIRE(newerThanThisBuild(*kept.current()));
+	StatsService    stats = service();
+	AvDeltasByActor deltas = renewAfterLoad(stats, { { kPlayer, "NordRace" } });
+	REQUIRE_FALSE(deltas.empty());
+	// A change later in the session.
+	const auto raised = stats.setModifier(kPlayer, kCon, "Mod:Test", 8);
+	REQUIRE(raised);
+	deltas[kPlayer].insert(deltas[kPlayer].end(), raised->begin(), raised->end());
+
+	Modifiers ungated = game;
+	applyToGame(ungated, deltas);
+	applyUnlessKept(game, kept, deltas);
+
+	CHECK(game == saved.game);
+	// The save writes the kept record back with the game's modifiers, which
+	// the newer build then finds at its contributions; applied, the AvDeltas
+	// would have moved them apart.
+	StatsService reloaded = service();
+	SameIds      resolver;
+	auto         state = deserialize(kept.current()->bytes, resolver);
+	REQUIRE(state);
+	REQUIRE(restore(reloaded, std::move(*state)).deltas.empty());
+	checkInSync(game, reloaded);
+	CHECK_FALSE(outOfSync(ungated, reloaded).empty());
 }

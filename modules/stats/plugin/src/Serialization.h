@@ -13,4 +13,9 @@ void registerSerialization();
 // since the save, e.g. from a patched effect curve. They are applied at
 // kPostLoadGame, once the game has restored the actors' permanent modifiers.
 [[nodiscard]] AvDeltasByActor takeRestoreDeltas();
+
+// Whether this session keeps the save's STAT record unread and writes it
+// back instead of its own stats (kept_record.h): without a service, or for a
+// record of a newer build. Safe to call from any thread.
+[[nodiscard]] bool keepsStatsRecord();
 }
