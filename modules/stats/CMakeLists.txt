@@ -15,6 +15,7 @@ add_library(tom_stats_core STATIC
     core/src/effects.cpp
     core/src/kept_record.cpp
     core/src/persistence.cpp
+    core/src/skill_level_ups.cpp
     core/src/stat_box_format.cpp
     core/src/stat_box_model.cpp
     core/src/stat_box_sections.cpp
@@ -51,6 +52,7 @@ if(TOM_BUILD_TESTS)
         tests/unit/kept_record_test.cpp
         tests/unit/persistence_test.cpp
         tests/unit/settings_test.cpp
+        tests/unit/skill_level_ups_test.cpp
         tests/unit/stat_box_format_test.cpp
         tests/unit/stat_box_model_test.cpp
         tests/unit/stat_box_sections_test.cpp
