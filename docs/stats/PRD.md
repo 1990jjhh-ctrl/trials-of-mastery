@@ -202,7 +202,7 @@ What stats do in skill activities (sneak, pickpocket, lockpicking, speech, intim
 
 Default stat groups, named after the guardian stones: Warrior (STR, CON, END), Mage (INT, WIS), Thief (DEX, PER), Other (CHA). A registered stat that names no group belongs to its namespace's group (ST-21).
 
-Once the JSON files exist, they hold the values and this section only describes them. Names of stats, skills and actions added by other mods are namespaced (`<Mod>:<Name>`). A Custom Skills Framework skill is named `<file>:<skill ID>`, with `<file>` the name of its CSF config file without the extension, which is unique per mod: `skyrimacrobatics:acrobatics`.
+Once the JSON files exist, they hold the values and this section only describes them. Names of stats, skills and actions added by other mods are namespaced (`<Mod>:<Name>`). A Custom Skills Framework skill is named `<file>:<skill ID>`, with `<file>` the name of its CSF config file without the extension, which is unique per mod: `skyrimacrobatics:acrobatics`. A CSF skill without such a name trains no stats, and its level-ups are logged as warnings. This holds in v1 for the skills of the legacy configs that CSF also reads from `Data/NetScriptFramework/Plugins`, and for a skill ID that two CSF configs define: CSF keeps the one it reads first, and the module does not guess CSF's read order.
 
 ### 7.9 Compatibility
 
