@@ -5,6 +5,7 @@
 #include "GameConfig.h"
 #include "LevelUpHook.h"
 #include "SkillTraining.h"
+#include "TestHooks.h"
 
 #include <cstdint>
 #include <string_view>
@@ -51,6 +52,7 @@ void onDataLoaded()
 	}
 	registerSkillIncreaseSink();
 	installCsfSkillHooks();
+	testRegisterCsfCommands();
 }
 
 void onMessage(Messaging::Message* message)

@@ -10,7 +10,7 @@ class Actor;
 
 namespace tom::stats
 {
-// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md, G3.md). Only a
+// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G4.md). Only a
 // test build has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in
 // every other build they do nothing (NoTestHooks.cpp).
 
@@ -35,4 +35,12 @@ void testLogPlayer(std::string_view when);
 // value, the base and each modifier, with `when` in each line. The AvApplier
 // calls it right after it applied the actor's AvDeltas, on the same thread.
 void testLogActorValues(std::string_view when, RE::Actor& actor);
+
+// When a menu closes, runs the commands of the file kTestCsfFile names
+// through the interface of Custom Skills Framework (CSF), once for each
+// change of the file: one per line, "advance <skill ID> <magnitude>" or
+// "increment <skill ID> <count>". The skyrim-mcp bridge can neither call
+// CSF's interface nor open the console, but it can close a menu. Call once,
+// at kDataLoaded.
+void testRegisterCsfCommands();
 }

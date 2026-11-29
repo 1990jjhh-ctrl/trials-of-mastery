@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstdint>
+#include <string>
+
 namespace tom::stats
 {
 // Skill level-up training for Custom Skills Framework (CSF) skills (ST-14,
@@ -34,4 +37,9 @@ void registerCsfListener();
 // Advance caller hooks into a trampoline near CustomSkills.dll. Call once, at
 // kDataLoaded.
 void installCsfSkillHooks();
+
+// Calls of CSF's interface, for the test hooks of the in-game checks
+// (TestHooks.h). False, and nothing is called, without CSF's interface.
+[[nodiscard]] bool advanceCsfSkill(const std::string& skill, float magnitude);
+[[nodiscard]] bool incrementCsfSkill(const std::string& skill, std::uint32_t count);
 }

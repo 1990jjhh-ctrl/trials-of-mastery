@@ -20,4 +20,6 @@ std::uint32_t testStatsRecordVersion()
 }
 
 void testLogActorValues(std::string_view /*when*/, RE::Actor& /*actor*/) {}
+
+void testRegisterCsfCommands() {}
 }

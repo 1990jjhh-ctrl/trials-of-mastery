@@ -692,4 +692,24 @@ void installCsfSkillHooks()
 	SKSE::log::info("CSF: hooked {} calls of Skill::Advance (4 uses, 1 grant); the SkillIncreaseEvent sink is {}",
 		sites->callers.size(), g_sinkRegistered ? "registered" : "not registered yet");
 }
+
+bool advanceCsfSkill(const std::string& skill, float magnitude)
+{
+	auto* const csf = g_interface.load();
+	if (csf == nullptr) {
+		return false;
+	}
+	csf->advanceSkill(skill.c_str(), magnitude);
+	return true;
+}
+
+bool incrementCsfSkill(const std::string& skill, std::uint32_t count)
+{
+	auto* const csf = g_interface.load();
+	if (csf == nullptr) {
+		return false;
+	}
+	csf->incrementSkill(skill.c_str(), count);
+	return true;
+}
 }
