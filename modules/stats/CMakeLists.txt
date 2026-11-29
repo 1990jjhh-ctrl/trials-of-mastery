@@ -89,6 +89,7 @@ if(TOM_BUILD_PLUGIN)
         plugin/src/CsfSkills.cpp
         plugin/src/GameConfig.cpp
         plugin/src/LevelUpHook.cpp
+        plugin/src/LevelUps.cpp
         plugin/src/main.cpp
         plugin/src/Messaging.cpp
         plugin/src/Serialization.cpp
