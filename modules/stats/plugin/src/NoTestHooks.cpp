@@ -18,4 +18,6 @@ std::uint32_t testStatsRecordVersion()
 {
 	return kStatsRecordVersion;
 }
+
+void testLogActorValues(std::string_view /*when*/, RE::Actor& /*actor*/) {}
 }

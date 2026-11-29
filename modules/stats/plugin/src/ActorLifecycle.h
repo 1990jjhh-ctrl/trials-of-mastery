@@ -8,7 +8,8 @@ namespace tom::stats
 // Adds the player with its current race at kNewGame.
 void onNewGame();
 
-// After a load, at kPostLoadGame: sets each known actor's race again from the
+// After a load, at kPostLoadGame: applies the AvDeltas of the co-save's
+// restore (Serialization.h), then sets each known actor's race again from the
 // game and applies the default bases, so a patch that changed a race
 // adjustment or a default base, or an actor that changed race, moves the base
 // by the difference (ST-3). Adds the player if the save held no stats for it,

@@ -2,12 +2,13 @@
 
 #include "TestHooks.h"
 
-#include "DeltaLog.h"
+#include "AvApplier.h"
 #include "Service.h"
 
 #include "tom/stats/core/kept_record.h"
 #include "tom/stats/core/stats_service.h"
 
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
@@ -95,7 +96,7 @@ void applyTestChangeIfAsked()
 	for (const auto& error : change->errors) {
 		SKSE::log::error("Test change: {}", error);
 	}
-	logDeltas("test change", change->deltas);
+	applyAvDeltas("test change", change->deltas);
 }
 
 std::string keyed(const std::map<std::string, std::int32_t>& amounts)
@@ -149,6 +150,19 @@ void testLogPlayer(std::string_view when)
 	}
 	for (const auto& line : *lines) {
 		SKSE::log::info("Test {}: {}", when, line);
+	}
+}
+
+void testLogActorValues(std::string_view when, RE::Actor& actor)
+{
+	constexpr std::array pools{ RE::ActorValue::kHealth, RE::ActorValue::kMagicka, RE::ActorValue::kStamina };
+	const auto*          owner = actor.AsActorValueOwner();
+	for (const auto pool : pools) {
+		SKSE::log::info("Test {}: actor {:08X} {} {} (base {}, permanent {}, temporary {}, damage {})", when,
+			actor.GetFormID(), pool, owner->GetActorValue(pool), owner->GetBaseActorValue(pool),
+			actor.GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kPermanent, pool),
+			actor.GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kTemporary, pool),
+			actor.GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kDamage, pool));
 	}
 }
 

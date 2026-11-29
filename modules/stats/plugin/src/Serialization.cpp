@@ -1,6 +1,5 @@
 #include "Serialization.h"
 
-#include "DeltaLog.h"
 #include "Service.h"
 #include "TestHooks.h"
 
@@ -12,6 +11,7 @@
 #include <cstdint>
 #include <exception>
 #include <limits>
+#include <mutex>
 #include <optional>
 #include <utility>
 
@@ -57,6 +57,31 @@ private:
 // The save's stats record while there is no service or while it comes from a
 // newer build (kept_record.h).
 KeptRecord g_keptRecord;
+
+// The AvDeltas of the last restore, until kPostLoadGame applies them: in the
+// load callback, the game may not have restored the actors' permanent
+// modifiers yet. A revert drops them.
+class RestoreDeltas
+{
+public:
+	void set(AvDeltasByActor deltas)
+	{
+		const std::scoped_lock lock(mutex_);
+		deltas_ = std::move(deltas);
+	}
+
+	[[nodiscard]] AvDeltasByActor take()
+	{
+		const std::scoped_lock lock(mutex_);
+		return std::exchange(deltas_, {});
+	}
+
+private:
+	std::mutex      mutex_;
+	AvDeltasByActor deltas_;
+};
+
+RestoreDeltas g_restoreDeltas;
 
 [[nodiscard]] bool hasService()
 {
@@ -135,7 +160,7 @@ void restoreRecord(const SKSE::SerializationInterface& coSave, const Bytes& byte
 	}
 	const auto actors = state->actors.size();
 	const auto dropped = state->droppedActors.size();
-	const auto result = withService([&](StatsService& service) { return restore(service, std::move(*state)); });
+	auto       result = withService([&](StatsService& service) { return restore(service, std::move(*state)); });
 	if (!result) {
 		SKSE::log::warn("Co-save: no stats service, so the save's stats are not restored");
 		return;
@@ -145,7 +170,7 @@ void restoreRecord(const SKSE::SerializationInterface& coSave, const Bytes& byte
 	for (const auto& error : result->errors) {
 		SKSE::log::warn("Co-save: {}", error.message);
 	}
-	logDeltas("restore", result->deltas);
+	g_restoreDeltas.set(std::move(result->deltas));
 }
 
 // Reads the record's bytes; false, logged, if the record is shorter.
@@ -218,6 +243,7 @@ void revert(SKSE::SerializationInterface& /*coSave*/)
 {
 	SKSE::log::info("Co-save: revert on thread {}", REX::W32::GetCurrentThreadId());
 	g_keptRecord.drop();
+	(void)g_restoreDeltas.take();
 	if (!withService([](StatsService& service) { service.resetSaveState(); })) {
 		SKSE::log::warn("Co-save: no stats service to revert");
 	}
@@ -233,6 +259,16 @@ void guarded(SKSE::SerializationInterface* coSave)
 		SKSE::log::error("Co-save: {}", error.what());
 	}
 }
+}
+
+AvDeltasByActor takeRestoreDeltas()
+{
+	return g_restoreDeltas.take();
+}
+
+bool keepsStatsRecord()
+{
+	return g_keptRecord.holdsRecord();
 }
 
 void registerSerialization()

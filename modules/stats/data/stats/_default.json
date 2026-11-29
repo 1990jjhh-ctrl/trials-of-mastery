@@ -77,7 +77,7 @@
         "_todo": "TODO(OQ-2): placeholder coefficients of the default effects"
       },
       "DiseaseResistance": {
-        "actorValue": "ResistDisease",
+        "actorValue": "DiseaseResist",
         "curve": {
           "curve": "linear",
           "a": 0.5,
@@ -148,7 +148,7 @@
         "_todo": "TODO(OQ-2): placeholder coefficients of the default effects"
       },
       "MagicResistance": {
-        "actorValue": "ResistMagic",
+        "actorValue": "MagicResist",
         "curve": {
           "curve": "linear",
           "a": 0.5,

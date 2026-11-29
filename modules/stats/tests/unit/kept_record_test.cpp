@@ -71,6 +71,7 @@ TEST_CASE("nothing is kept at first", "[kept_record]")
 	const KeptRecord kept;
 
 	CHECK_FALSE(kept.current());
+	CHECK_FALSE(kept.holdsRecord());
 }
 
 TEST_CASE("a kept record comes back unchanged with its version", "[kept_record]")
@@ -79,6 +80,7 @@ TEST_CASE("a kept record comes back unchanged with its version", "[kept_record]"
 	kept.keep(SaveRecord{ .version = 7, .bytes = { 0x01, 0xFF, 0x00, 0x2A } });
 
 	CHECK(kept.current() == SaveRecord{ .version = 7, .bytes = { 0x01, 0xFF, 0x00, 0x2A } });
+	CHECK(kept.holdsRecord());
 	// A save reads it without using it up, so every save writes it back.
 	CHECK(kept.current() == SaveRecord{ .version = 7, .bytes = { 0x01, 0xFF, 0x00, 0x2A } });
 }
@@ -100,6 +102,7 @@ TEST_CASE("a revert drops the kept record", "[kept_record]")
 	kept.drop();
 
 	CHECK_FALSE(kept.current());
+	CHECK_FALSE(kept.holdsRecord());
 	kept.drop();
 	CHECK_FALSE(kept.current());
 }

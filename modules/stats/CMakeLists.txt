@@ -40,6 +40,7 @@ if(TOM_BUILD_TESTS)
     add_executable(tom_stats_core_tests
         tests/unit/actor_lifecycle_test.cpp
         tests/unit/actor_stats_test.cpp
+        tests/unit/av_application_test.cpp
         tests/unit/check_test.cpp
         tests/unit/configuration_test.cpp
         tests/unit/curve_parse_test.cpp
@@ -78,7 +79,7 @@ endif()
 if(TOM_BUILD_PLUGIN)
     add_library(tom_stats_plugin SHARED
         plugin/src/ActorLifecycle.cpp
-        plugin/src/DeltaLog.cpp
+        plugin/src/AvApplier.cpp
         plugin/src/GameConfig.cpp
         plugin/src/LevelUpHook.cpp
         plugin/src/main.cpp

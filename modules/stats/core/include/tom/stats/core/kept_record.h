@@ -59,6 +59,12 @@ public:
 	// A copy of the kept record, or nullopt.
 	[[nodiscard]] std::optional<SaveRecord> current() const;
 
+	// Whether a record is kept, without copying it. While one is, the game
+	// layer applies no AvDeltas (Stats plan, G3): this session's stats are
+	// not saved, but the game's permanent modifiers are, so they have to
+	// stay at the kept record's contributions.
+	[[nodiscard]] bool holdsRecord() const;
+
 private:
 	mutable std::mutex        mutex_;
 	std::optional<SaveRecord> record_;
