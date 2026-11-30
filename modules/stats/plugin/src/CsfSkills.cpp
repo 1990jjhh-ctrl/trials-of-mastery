@@ -4,6 +4,7 @@
 #include "Service.h"
 #include "SkillTraining.h"
 #include "SkillXp.h"
+#include "TestHooks.h"
 
 #include "tom/stats/core/code_scan.h"
 #include "tom/stats/core/csf_skills.h"
@@ -595,6 +596,7 @@ void csfPerkEntryCall(std::uint32_t entryPoint, RE::Actor* owner, float* xp, con
 	const auto         key = g_keys.find(*id);
 	const SkillXpAward award{ .path = SkillXpPath::Csf, .skill = key ? *key : *id, .key = key, .before = before, .after = *xp };
 	if (use != skill) {
+		testLogSkillXpGrant(award);
 		return;
 	}
 	*xp = multiplySkillUseXp(award);

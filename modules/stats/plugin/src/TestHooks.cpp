@@ -284,6 +284,27 @@ void testLogActorValues(std::string_view when, RE::Actor& actor)
 	}
 }
 
+void testLogSkillXpUse(const SkillXpAward& award, const std::optional<SkillUseFactor>& factor, float added)
+{
+	const auto thread = REX::W32::GetCurrentThreadId();
+	if (!factor) {
+		SKSE::log::info("Test skill XP ({}): {}, a use, on thread {}: {} XP, {} after the perks, no factor, {} added",
+			pathText(award.path), award.skill, thread, award.before, award.after, added);
+		return;
+	}
+	SKSE::log::info(
+		"Test skill XP ({}): {}, a use, on thread {}: {} XP, {} after the perks, factor x{} (learning bonus {}, "
+		"modifiers x{}), {} added",
+		pathText(award.path), award.skill, thread, award.before, award.after, factor->value(), factor->learningBonus,
+		factor->modifiers, added);
+}
+
+void testLogSkillXpGrant(const SkillXpAward& award)
+{
+	SKSE::log::info("Test skill XP ({}): {}, a whole level, on thread {}: {} XP, {} after the perks, no factor",
+		pathText(award.path), award.skill, REX::W32::GetCurrentThreadId(), award.before, award.after);
+}
+
 void testAfterLoad()
 {
 	applyTestChangeIfAsked();

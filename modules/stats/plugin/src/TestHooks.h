@@ -1,6 +1,11 @@
 #pragma once
 
+#include "SkillXp.h"
+
+#include "tom/stats/core/skill_xp.h"
+
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 namespace RE
@@ -10,7 +15,7 @@ class Actor;
 
 namespace tom::stats
 {
-// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G5.md). Only a
+// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G6.md). Only a
 // test build has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in
 // every other build they do nothing (NoTestHooks.cpp).
 
@@ -35,6 +40,12 @@ void testLogPlayer(std::string_view when);
 // value, the base and each modifier, with `when` in each line. The AvApplier
 // calls it right after it applied the actor's AvDeltas, on the same thread.
 void testLogActorValues(std::string_view when, RE::Actor& actor);
+
+// Logs what the skill XP hooks (SkillXp.h) did with one award, with the
+// thread. For a use, `factor` is nullopt when there is no service or the
+// player has no stats, and `added` is the XP the game gets.
+void testLogSkillXpUse(const SkillXpAward& award, const std::optional<SkillUseFactor>& factor, float added);
+void testLogSkillXpGrant(const SkillXpAward& award);
 
 // When a menu closes, runs the commands of the file kTestCsfFile names
 // through the interface of Custom Skills Framework (CSF), once for each

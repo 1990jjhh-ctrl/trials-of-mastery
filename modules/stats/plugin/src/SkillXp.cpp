@@ -3,6 +3,7 @@
 #include "HookSites.h"
 #include "Service.h"
 #include "SkillTraining.h"
+#include "TestHooks.h"
 
 #include "tom/stats/core/code_scan.h"
 #include "tom/stats/core/skill_xp.h"
@@ -93,6 +94,7 @@ void perkEntryCall(std::uint32_t entryPoint, RE::Actor* owner, float* xp)
 	const float before = *xp;
 	g_handleEntryPoint(entryPoint, owner, xp);
 	if (!use) {
+		testLogSkillXpGrant({ .path = SkillXpPath::Vanilla, .skill = "a skill", .key = {}, .before = before, .after = *xp });
 		return;
 	}
 	const auto key = vanillaSkillKey(*use);
@@ -210,13 +212,16 @@ float multiplySkillUseXp(const SkillXpAward& award)
 	const auto factor =
 		withService([&](const StatsService& service) { return skillUseFactor(service, award.key); }).value_or(std::nullopt);
 	if (!factor) {
+		testLogSkillXpUse(award, std::nullopt, award.after);
 		return award.after;
 	}
 	const auto scaled = scaledSkillXp(award.after, factor->value());
 	if (!scaled) {
 		warnNotFinite(award, *factor);
 	}
-	return scaled.value_or(award.after);
+	const float added = scaled.value_or(award.after);
+	testLogSkillXpUse(award, factor, added);
+	return added;
 }
 
 void installSkillXpHooks()
