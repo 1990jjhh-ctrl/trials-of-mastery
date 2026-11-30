@@ -6,6 +6,7 @@ add_library(tom_stats_core STATIC
     core/src/actor_lifecycle.cpp
     core/src/actor_stats.cpp
     core/src/check.cpp
+    core/src/code_scan.cpp
     core/src/config/configuration.cpp
     core/src/config/settings.cpp
     core/src/config/table_reader.cpp
@@ -45,6 +46,7 @@ if(TOM_BUILD_TESTS)
         tests/unit/actor_stats_test.cpp
         tests/unit/av_application_test.cpp
         tests/unit/check_test.cpp
+        tests/unit/code_scan_test.cpp
         tests/unit/configuration_test.cpp
         tests/unit/csf_skills_test.cpp
         tests/unit/curve_parse_test.cpp

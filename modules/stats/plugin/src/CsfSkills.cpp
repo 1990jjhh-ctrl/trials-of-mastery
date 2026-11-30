@@ -2,6 +2,7 @@
 
 #include "SkillTraining.h"
 
+#include "tom/stats/core/code_scan.h"
 #include "tom/stats/core/csf_skills.h"
 #include "tom/stats/core/skill_level_ups.h"
 
@@ -178,18 +179,6 @@ std::span<const std::uint8_t> codeAt(std::uintptr_t begin, std::size_t length)
 	return { reinterpret_cast<const std::uint8_t*>(begin), length };
 }
 
-// The offset of every occurrence of pattern in code.
-std::vector<std::size_t> findAll(std::span<const std::uint8_t> code, std::span<const std::uint8_t> pattern)
-{
-	std::vector<std::size_t> found;
-	for (std::size_t i = 0; i + pattern.size() <= code.size(); ++i) {
-		if (std::memcmp(code.data() + i, pattern.data(), pattern.size()) == 0) {
-			found.push_back(i);
-		}
-	}
-	return found;
-}
-
 bool contains(std::span<const std::uint8_t> code, std::span<const std::uint8_t> pattern)
 {
 	return !findAll(code, pattern).empty();
@@ -351,14 +340,6 @@ std::optional<CsfSites> findCsfSites(const ModuleImage& image)
 }
 
 // --- The trampoline near CustomSkills.dll ------------------------------------------
-
-bool inRel32(std::uintptr_t from, std::uintptr_t to)
-{
-	const auto distance = static_cast<std::int64_t>(to) - static_cast<std::int64_t>(from);
-	// In parentheses, since windows.h defines min and max as macros.
-	return distance >= (std::numeric_limits<std::int32_t>::min)() &&
-	       distance <= (std::numeric_limits<std::int32_t>::max)();
-}
 
 // MEM_FREE, MEM_COMMIT, MEM_RESERVE and PAGE_EXECUTE_READWRITE, whose names
 // windows.h takes as macros.
