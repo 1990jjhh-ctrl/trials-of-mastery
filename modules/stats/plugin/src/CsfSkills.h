@@ -23,6 +23,14 @@ namespace tom::stats
 // CSF skills train no stats this session (D9). Without CustomSkills.dll the
 // CSF path is off too.
 //
+// The learning bonus and the skill XP modifiers of CSF skills (ST-12, ST-17;
+// G6, SkillXp.h) use a hook of Advance's perk entry call, which multiplies the
+// XP of a use after CSF's perks. The Advance call hooks tell it a use from a
+// whole level; XP from an Advance call that is not hooked gets no factor. It
+// needs those hooks, but not CSF's interface, and it can fail on its own: then
+// it is only logged, and the training stays on. A CSF skill without a key
+// (csf_skills.h) gets the learning bonus, but can have no modifiers.
+//
 // Threads: the hooks and the sink run on the thread that advances the skill
 // (in the S7 run, the one of the call through CSF's interface), the sink
 // inside the hooked call. Each logs its thread; the AvDeltas are applied on
@@ -34,8 +42,8 @@ namespace tom::stats
 void registerCsfListener();
 
 // Checks CSF's code, reads the skill keys from CSF's configs and writes the
-// Advance caller hooks into a trampoline near CustomSkills.dll. Call once, at
-// kDataLoaded.
+// Advance caller hooks and the perk entry hook into a trampoline near
+// CustomSkills.dll. Call once, at kDataLoaded, after the service is built.
 void installCsfSkillHooks();
 
 // Calls of CSF's interface, for the test hooks of the in-game checks

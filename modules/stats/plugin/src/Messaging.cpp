@@ -6,6 +6,7 @@
 #include "LevelUpHook.h"
 #include "LevelUps.h"
 #include "SkillTraining.h"
+#include "SkillXp.h"
 #include "TestHooks.h"
 
 #include <cstdint>
@@ -50,6 +51,7 @@ void onDataLoaded()
 	registerLevelUpDiagnostics();
 	installLevelUpHandling();
 	registerSkillIncreaseSink();
+	installSkillXpHooks();
 	installCsfSkillHooks();
 	testRegisterCsfCommands();
 }

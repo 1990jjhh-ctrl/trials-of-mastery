@@ -21,5 +21,11 @@ std::uint32_t testStatsRecordVersion()
 
 void testLogActorValues(std::string_view /*when*/, RE::Actor& /*actor*/) {}
 
+void testLogSkillXpUse(const SkillXpAward& /*award*/, const std::optional<SkillUseFactor>& /*factor*/,
+	float /*added*/)
+{}
+
+void testLogSkillXpGrant(const SkillXpAward& /*award*/) {}
+
 void testRegisterCsfCommands() {}
 }
