@@ -1,10 +1,14 @@
 #include "CsfSkills.h"
 
+#include "HookSites.h"
+#include "Service.h"
 #include "SkillTraining.h"
+#include "SkillXp.h"
 
 #include "tom/stats/core/code_scan.h"
 #include "tom/stats/core/csf_skills.h"
 #include "tom/stats/core/skill_level_ups.h"
+#include "tom/stats/core/skill_xp.h"
 
 #include <algorithm>
 #include <array>
@@ -74,6 +78,9 @@ constexpr std::size_t                 kIndirectCallLength = 6;
 // level global from where 3.2.0's Skill holds it.
 constexpr std::array<std::uint8_t, 4> kLoadLevelGlobal{ 0x49, 0x8B, 0x46, 0x40 };
 constexpr std::size_t                 kLevelLoadScanLength = 0x20;
+// mov r14, rcx: Advance keeps its Skill in r14, and the load above shows that
+// it still does at the perk entry call. Once before that call in 3.2.0.
+constexpr std::array<std::uint8_t, 3> kMoveSkillToR14{ 0x4C, 0x8B, 0xF1 };
 // What a caller of Advance does to its isSkillUse argument within the 0x20
 // bytes before the call: mov r9b, 1, or xor r9d, r9d.
 constexpr std::array<std::uint8_t, 3> kSetIsUse{ 0x41, 0xB1, 0x01 };
@@ -99,8 +106,8 @@ constexpr std::array kAdvanceCallers{
 	Caller{ 0x4EC0A, true, "Papyrus AdvanceSkill" },
 };
 
-// The members of 3.2.0's Skill that G4 reads: its ID, an MSVC std::string,
-// and its level global.
+// The members of 3.2.0's Skill that G4 and G6 read: its ID, an MSVC
+// std::string, and its level global.
 constexpr std::size_t kSkillIdOffset = 0x00;
 constexpr std::size_t kSkillLevelOffset = 0x40;
 // An MSVC std::string holds up to 15 characters in place, else a pointer at
@@ -112,10 +119,21 @@ constexpr std::size_t kStringInPlaceCapacity = 15;
 // read here.
 constexpr std::size_t kMaxSkillIdLength = 0x100;
 
-// Holds the 14-byte jump of the Advance caller hooks, and G6's stub and
-// jumps (Stats plan, G6). SKSE's trampoline may be out of rel32 reach of
+// The stub of the perk entry hook, which CSF's call reaches in place of
+// HandleEntryPoint: mov r9, r14; jmp [rip + 0]; dq csfPerkEntryCall. It passes
+// the Skill as the fourth argument and leaves everything else to the function
+// it jumps to: the first three arguments, and the stack with CSF's return
+// address, alignment and shadow space as the call left it. r9 is volatile, and
+// HandleEntryPoint takes no fourth argument for Mod Skill Use; r14, which is
+// not volatile, is only read.
+constexpr std::array<std::uint8_t, 9> kPerkEntryStub{ 0x4D, 0x8B, 0xCE, 0xFF, 0x25, 0x00, 0x00, 0x00, 0x00 };
+constexpr std::size_t                 kPerkEntryStubSize = kPerkEntryStub.size() + sizeof(std::uintptr_t);
+
+// Holds what SKSE::Trampoline writes for the hooks: the one 14-byte jump that
+// the five Advance calls share, the stub, and the 8-byte pointer to the stub
+// for the perk entry call. SKSE's trampoline may be out of rel32 reach of
 // CustomSkills.dll.
-constexpr std::size_t kCsfTrampolineSize = 0x100;
+constexpr std::size_t kCsfTrampolineSize = kNearCallJumpSize + kPerkEntryStubSize + kIndirectCallPointerSize;
 
 constexpr std::uint8_t kCallOpcode = 0xE8;
 constexpr std::size_t  kCallLength = 5;
@@ -221,13 +239,20 @@ std::vector<std::uintptr_t> findCallsTo(const ModuleImage& image, std::uintptr_t
 	return calls;
 }
 
+// The address of the pointer that the call [rip + disp32] at `call` goes
+// through.
+std::uintptr_t callSlot(std::uintptr_t call)
+{
+	std::int32_t displacement = 0;
+	std::memcpy(&displacement, reinterpret_cast<const void*>(call + 2), sizeof(displacement));
+	return call + kIndirectCallLength + static_cast<std::intptr_t>(displacement);
+}
+
 // Whether the call [rip + disp32] at `call` goes through a pointer in the DLL
 // that holds HandleEntryPoint.
 bool callsHandleEntryPoint(const ModuleImage& image, std::uintptr_t call)
 {
-	std::int32_t displacement = 0;
-	std::memcpy(&displacement, reinterpret_cast<const void*>(call + 2), sizeof(displacement));
-	const auto     slot = call + kIndirectCallLength + static_cast<std::intptr_t>(displacement);
+	const auto     slot = callSlot(call);
 	std::uintptr_t pointer = 0;
 	if (slot < image.base || slot + sizeof(pointer) > image.base + image.size) {
 		return false;
@@ -492,6 +517,16 @@ void train(std::string_view cause, const std::string& id, const std::vector<std:
 using Advance = void (*)(CsfSkill*, float, RE::TESForm*, bool, bool);
 Advance g_advance = nullptr;
 
+// The use whose XP the perk entry hook is about to see.
+thread_local SkillUseMark<const CsfSkill*> t_use;
+
+// Calls Advance, marked as a use unless it is a whole level.
+void callAdvance(CsfSkill* skill, float magnitude, RE::TESForm* object, bool isSkillUse, bool hideNotification)
+{
+	const SkillUseMark<const CsfSkill*>::Scope use(t_use, isSkillUse ? std::optional{ skill } : std::nullopt);
+	g_advance(skill, magnitude, object, isSkillUse, hideNotification);
+}
+
 // Closes the hooked call however Advance returns.
 class CallScope
 {
@@ -508,7 +543,7 @@ void advanceCall(CsfSkill* skill, float magnitude, RE::TESForm* object, bool isS
 	const auto id = trainingOn() ? skillId(skill) : std::nullopt;
 	const auto before = id ? levelOf(skill) : std::nullopt;
 	if (!before) {
-		g_advance(skill, magnitude, object, isSkillUse, hideNotification);
+		callAdvance(skill, magnitude, object, isSkillUse, hideNotification);
 		return;
 	}
 	const auto thread = REX::W32::GetCurrentThreadId();
@@ -518,7 +553,7 @@ void advanceCall(CsfSkill* skill, float magnitude, RE::TESForm* object, bool isS
 	std::vector<std::int32_t>   missed;
 	{
 		const CallScope scope;
-		g_advance(skill, magnitude, object, isSkillUse, hideNotification);
+		callAdvance(skill, magnitude, object, isSkillUse, hideNotification);
 		after = levelOf(skill);
 		if (after) {
 			missed = t_calls.reach(*id, *after);
@@ -537,6 +572,35 @@ void advanceCall(CsfSkill* skill, float magnitude, RE::TESForm* object, bool isS
 		train("CSF Advance", *id, missed);
 	}
 }
+
+// --- Skill XP ------------------------------------------------------------------------
+
+using HandleEntryPoint = void (*)(std::uint32_t, RE::Actor*, float*);
+// CSF's own pointer to HandleEntryPoint, which the replaced call went
+// through. It is read at each call. Set before the call is patched.
+const HandleEntryPoint* g_handleEntryPoint = nullptr;
+
+// Replaces Advance's Mod Skill Use call, for uses and whole levels, reached
+// through the stub (kPerkEntryStub). An Advance call whose caller is not
+// hooked is marked by nothing, so it gets no factor.
+void csfPerkEntryCall(std::uint32_t entryPoint, RE::Actor* owner, float* xp, const CsfSkill* skill)
+{
+	const auto  use = t_use.take();
+	const float before = *xp;
+	(*g_handleEntryPoint)(entryPoint, owner, xp);
+	const auto id = skillId(skill);
+	if (!id) {
+		return;
+	}
+	const auto         key = g_keys.find(*id);
+	const SkillXpAward award{ .path = SkillXpPath::Csf, .skill = key ? *key : *id, .key = key, .before = before, .after = *xp };
+	if (use != skill) {
+		return;
+	}
+	*xp = multiplySkillUseXp(award);
+}
+
+// --- CSF's level-up events -----------------------------------------------------------
 
 class CsfSkillIncreases final : public RE::BSTEventSink<CsfSkillIncreaseEvent>
 {
@@ -634,6 +698,78 @@ bool writeHooks(const CsfSites& sites, const ModuleImage& image)
 	}
 	return true;
 }
+
+// Finds and hooks the calls of Advance. Returns Advance's address, or nullopt
+// when nothing was hooked.
+std::optional<std::uintptr_t> installAdvanceCallHooks(const ModuleImage& image)
+{
+	const auto sites = findCsfSites(image);
+	if (!sites) {
+		SKSE::log::error("CSF: not CSF 3.2.0's code; CSF skills train no stats this session");
+		return std::nullopt;
+	}
+	if (!createCsfTrampoline(image)) {
+		SKSE::log::error("CSF: the Advance calls are not hooked; CSF skills train no stats this session");
+		return std::nullopt;
+	}
+	readKeys();
+	if (!writeHooks(*sites, image)) {
+		SKSE::log::error("CSF: the Advance calls are not hooked; CSF skills train no stats this session");
+		return std::nullopt;
+	}
+	g_hooksInstalled = true;
+	SKSE::log::info("CSF: hooked {} calls of Skill::Advance (4 uses, 1 grant); the SkillIncreaseEvent sink is {}",
+		sites->callers.size(), g_sinkRegistered ? "registered" : "not registered yet");
+	return sites->advance;
+}
+
+// Whether Advance holds its Skill in r14 at its perk entry call. findAdvance()
+// checked the call itself, and the use of r14 after it.
+bool holdsSkillInR14(std::uintptr_t advance)
+{
+	return findAll(codeAt(advance, kPerkEntryOffset), kMoveSkillToR14).size() == 1;
+}
+
+// Checks and hooks Advance's perk entry call, which needs the Advance call
+// hooks to tell a use from a whole level. Returns false, and leaves the call
+// as it is, if it cannot be hooked; the Advance call hooks are not touched.
+bool installPerkEntryHook(const ModuleImage& image, std::uintptr_t advance)
+{
+	if (!withService([](const StatsService& /*service*/) {})) {
+		SKSE::log::warn("CSF: there is no stats service for the skill XP");
+		return false;
+	}
+	const auto call = advance + kPerkEntryOffset;
+	if (!holdsSkillInR14(advance)) {
+		SKSE::log::error(
+			"CSF: Skill::Advance does not move its Skill to r14 once before its perk entry call, as CSF "
+			"3.2.0 does");
+		return false;
+	}
+	const auto room = checkTrampoline(g_csfTrampoline, kPerkEntryStubSize + kIndirectCallPointerSize,
+		std::array{ call + kIndirectCallLength });
+	if (!room) {
+		SKSE::log::error("CSF: the perk entry call at RVA {:#x}: {}", call - image.base, room.error());
+		return false;
+	}
+	auto* const stub = static_cast<std::byte*>(g_csfTrampoline.allocate(kPerkEntryStubSize));
+	const auto  target = reinterpret_cast<std::uintptr_t>(&csfPerkEntryCall);
+	std::memcpy(stub, kPerkEntryStub.data(), kPerkEntryStub.size());
+	std::memcpy(stub + kPerkEntryStub.size(), &target, sizeof(target));
+	const auto slot = callSlot(call);
+	g_handleEntryPoint = reinterpret_cast<const HandleEntryPoint*>(slot);
+	g_csfTrampoline.write_call<kIndirectCallLength>(call, reinterpret_cast<std::uintptr_t>(stub));
+	// SKSE's write fails silently when the code cannot be made writable.
+	if (callSlot(call) == slot) {
+		SKSE::log::error("CSF: the perk entry call at RVA {:#x} could not be written", call - image.base);
+		return false;
+	}
+	SKSE::log::info(
+		"CSF: hooked Skill::Advance's perk entry call at + {:#x}, with the Skill from r14; the learning bonus and "
+		"the skill XP modifiers are on for CSF skills",
+		kPerkEntryOffset);
+	return true;
+}
 }
 
 void registerCsfListener()
@@ -655,23 +791,12 @@ void installCsfSkillHooks()
 	}
 	SKSE::log::info("CSF: CustomSkills.dll at {:#x}, {:#x} bytes; installing on thread {}", image->base, image->size,
 		thread);
-	const auto sites = findCsfSites(*image);
-	if (!sites) {
-		SKSE::log::error("CSF: not CSF 3.2.0's code; CSF skills train no stats this session");
-		return;
+	const auto advance = installAdvanceCallHooks(*image);
+	if (!advance || !installPerkEntryHook(*image, *advance)) {
+		SKSE::log::error(
+			"CSF: the perk entry call is not hooked; the learning bonus and the skill XP modifiers are off for CSF "
+			"skills this session");
 	}
-	if (!createCsfTrampoline(*image)) {
-		SKSE::log::error("CSF: the Advance calls are not hooked; CSF skills train no stats this session");
-		return;
-	}
-	readKeys();
-	if (!writeHooks(*sites, *image)) {
-		SKSE::log::error("CSF: the Advance calls are not hooked; CSF skills train no stats this session");
-		return;
-	}
-	g_hooksInstalled = true;
-	SKSE::log::info("CSF: hooked {} calls of Skill::Advance (4 uses, 1 grant); the SkillIncreaseEvent sink is {}",
-		sites->callers.size(), g_sinkRegistered ? "registered" : "not registered yet");
 }
 
 bool advanceCsfSkill(const std::string& skill, float magnitude)
