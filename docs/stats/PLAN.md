@@ -1144,6 +1144,13 @@ Not covered:
   - advancing at multiples of N;
   - no vanilla menu and no "Leveling Up" tutorial, with and without a level-up menu mod.
 - **Depends on:** S1, G2. U1 is needed for the box, but G5 can be checked by log first.
+- **Status:** merged (#66). The in-game steps are in [G5.md](../../modules/stats/tests/ingame/G5.md).
+  - In game: all 8 [runs](../../modules/stats/tests/ingame/G5.md#runs) passed on 16ec0c1, an earlier head of #66. On its final head, d4eeae0, only the advance text of the level-up log line was checked again, for a player with and without stats, with the test DLL; the 8 runs were not repeated. Some expected results in G5.md were corrected after the 8 runs (the tutorial log line, the menu name in the log, and the perk points of run 4).
+  - Still open: all [manual checks](../../modules/stats/tests/ingame/G5.md#manual-checks), that is leveling without Experience (so success criterion 1 is only partly checked), a level-up menu mod, and level-ups from play.
+- **Follow-ups** (from the review of #68, no task yet; the user has not decided on a fix): G5 does not meet [PRD §8](PRD.md#8-constraints) and [D9](#decisions-taken) for every failed install. This comes from reading the code and was not reproduced.
+  - Handled: when a scan in [LevelUpHook.cpp](../../modules/stats/plugin/src/LevelUpHook.cpp) does not find its site, G5 logs it, patches nothing and the game goes on.
+  - Not handled: a missing Address Library ID (`REL::ID::address()` calls `IDDB::id2offset()`, which fails through `report_id_lookup_failure()`), a full trampoline (`Trampoline::do_allocate()`) and an out-of-range displacement (`Trampoline::write_5branch()`) each end in CommonLibSSE-NG's `report_and_fail()`. It logs the error, shows a message box and ends the game.
+  - Not noticed: `REL::safe_write()` returns nothing and checks `VirtualProtect` only with an `assert`. The `plugin` preset builds in Release, where the compile flags define `NDEBUG`, so the assert is compiled out. G5 does not read the sites back: after a failed write it would still log that the hook is installed. It patches the LevelUp menu call and then the tutorial call, so one write could fail and the other succeed.
 
 #### G6 Learning speed and skill XP modifiers
 
