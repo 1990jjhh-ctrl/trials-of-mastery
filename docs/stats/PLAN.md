@@ -31,7 +31,7 @@ These are the user's answers to the decisions in the first draft of this plan.
 | D6 | Assumptions confirmed or moved into the PRDs; see below |
 | D7 | The stat box opens with key K and gamepad button Y by default (user decision, 2026-11-24). ST-24 asks for a key and a button in the INI but names neither |
 | D8 | U2, the skills-menu hint of ST-25 (Could), is dropped for v1 (user decision, 2026-11-27), since the HUD route of S2 does not work ([S2 result](#s2-result)) |
-| D9 | A hook whose site is not found, or that cannot be installed, is only logged: its feature is off for that session, with no message box. User decision of 2026-11-27 for G6 (the learning bonus), extended on 2026-11-28 to G7, G7a, G7b, G8, G9 and G10. Extended on 2026-11-29 to G3: an AvDelta that cannot be applied (an actor value the game does not know, an amount too large for the game, an actor not in the game) is only logged and skipped, with no message box, and the service keeps its contribution |
+| D9 | A hook whose site is not found, or that cannot be installed, is only logged: its feature is off for that session, with no message box. User decision of 2026-11-27 for G6 (the learning bonus), extended on 2026-11-28 to G7, G7a, G7b, G8, G9 and G10. Extended on 2026-11-29 to G3: an AvDelta that cannot be applied (an actor value the game does not know, an amount too large for the game, an actor not in the game) is only logged and skipped, with no message box, and the service keeps its contribution. Extended on 2026-11-30 to G5: what level-ups do in a session without its hook is in [PRD §8](PRD.md#8-constraints). The merged G5 does not meet this for every failed install ([G5](#g5-level-up-handling), follow-ups) |
 
 ## Assumptions and open questions
 
