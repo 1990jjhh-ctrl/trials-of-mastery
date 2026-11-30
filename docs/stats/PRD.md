@@ -211,7 +211,7 @@ Status levels and domain ownership are defined in the [overview](../PRD.md#5-com
 | Mod or category | Status | Conflict | Resolution |
 | --- | --- | --- | --- |
 | Requiem | Incompatible | Replaces attributes | Detected at load (ST-28) |
-| RPG stat and attribute mods (Skyrim Attributes Mod., Nexus 200211; CARE, Nexus 148551; Alternate Stat System; SkyRem Grace; Roleplaying in Skyrim - Stats) | Incompatible | Write the same stats with different definitions and effects | Detected at load (ST-28) |
+| RPG stat and attribute mods (Skyrim Attributes Mod., Nexus 200211; CARE, Nexus 148551; Alternate Stat System; SkyRem Grace; Roleplaying in Skyrim - Stats; Classic Elder Scrolls Attributes) | Incompatible | Write the same stats with different definitions and effects | Detected at load (ST-28) |
 | Skyrim Skill Uncapper | Incompatible | Changes skill XP alongside the stats' learning speed and training (ST-12, ST-14); skill caps belong to Beyond Mastery or Experience ([overview](../PRD.md#52-domain-ownership)) | Detected at load (ST-28) |
 | Incremental Injuries, Exhaustion - Incremental Fatigue | Incompatible | Change pool maximums and regeneration alongside the stat effects | Detected at load (ST-28) |
 | Experience | Compatible | Changes how and when level-ups happen | Level-ups from Experience grant stat points (ST-18) |
