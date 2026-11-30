@@ -356,7 +356,7 @@ TEST_CASE("the shipped incompatible table has one entry per mod PRD 7.9 detects 
 		names.insert(name);
 	}
 	CHECK(names == std::set<std::string>{ "Requiem", "Skyrim Attributes Mod.", "CARE", "Alternate Stat System", "SkyRem Grace",
-					   "Roleplaying in Skyrim - Stats", "Skyrim Skill Uncapper", "Incremental Injuries",
+					   "Roleplaying in Skyrim - Stats", "Classic Elder Scrolls Attributes", "Skyrim Skill Uncapper", "Incremental Injuries",
 					   "Exhaustion - Incremental Fatigue", "Valhalla Combat" });
 }
 

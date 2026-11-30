@@ -35,6 +35,11 @@
       "RoleRim - Stats.esp"
     ]
   },
+  "Classic Elder Scrolls Attributes": {
+    "plugins": [
+      "classic elder scrolls attributes.esp"
+    ]
+  },
   "Skyrim Skill Uncapper": {
     "sksePlugins": [
       "SkyrimUncapper.dll"
