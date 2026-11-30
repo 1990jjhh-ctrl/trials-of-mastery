@@ -100,6 +100,7 @@ if(TOM_BUILD_PLUGIN)
         plugin/src/Serialization.cpp
         plugin/src/Service.cpp
         plugin/src/SkillTraining.cpp
+        plugin/src/SkillXp.cpp
     )
     # A test build for the in-game checks (plugin/src/TestHooks.h): on in the
     # plugin-test preset only, never for a release.
