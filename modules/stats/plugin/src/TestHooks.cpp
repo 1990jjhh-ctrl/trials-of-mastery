@@ -9,6 +9,7 @@
 #include "tom/stats/core/kept_record.h"
 #include "tom/stats/core/stats_service.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -111,7 +112,10 @@ void applyTestChangeIfAsked()
 	applyAvDeltas("test change", change->deltas);
 }
 
-// One line of kTestCsfFile.
+// The verbs of kTestCsfFile.
+constexpr std::array<std::string_view, 4> kTestVerbs{ "advance", "increment", "modifier", "skillxp" };
+
+// One line of kTestCsfFile; `skill` is the stat for "modifier".
 struct CsfCommand
 {
 	std::string verb;
@@ -120,13 +124,22 @@ struct CsfCommand
 };
 
 // Whether the amount converts to the argument of CSF's interface: a finite
-// float magnitude, or a whole count of 0 to UINT32_MAX. A conversion of
-// anything else would be undefined. max is in parentheses, since windows.h
-// defines it as a macro.
+// float magnitude, or a whole count of 0 to UINT32_MAX; or to a stat modifier,
+// a whole int32. A conversion of anything else would be undefined. The service
+// itself checks an XP modifier. min and max are in parentheses, since
+// windows.h defines them as macros.
 bool convertible(const CsfCommand& command)
 {
 	if (command.verb == "advance") {
 		return std::isfinite(command.amount) && std::abs(command.amount) <= (std::numeric_limits<float>::max)();
+	}
+	if (command.verb == "modifier") {
+		return command.amount >= (std::numeric_limits<std::int32_t>::min)() &&
+		       command.amount <= (std::numeric_limits<std::int32_t>::max)() &&
+		       std::trunc(command.amount) == command.amount;
+	}
+	if (command.verb == "skillxp") {
+		return true;
 	}
 	return command.amount >= 0.0 && command.amount <= (std::numeric_limits<std::uint32_t>::max)() &&
 	       std::trunc(command.amount) == command.amount;
@@ -140,17 +153,18 @@ std::vector<CsfCommand> readCsfCommands()
 		std::istringstream words(line);
 		CsfCommand         command;
 		if (!(words >> command.verb >> command.skill >> command.amount) ||
-			(command.verb != "advance" && command.verb != "increment")) {
+			std::ranges::find(kTestVerbs, command.verb) == kTestVerbs.end()) {
 			SKSE::log::error(
-				"Test CSF command \"{}\": not \"advance <skill> <magnitude>\" or "
-				"\"increment <skill> <count>\"; skipped",
+				"Test CSF command \"{}\": not \"advance <skill> <magnitude>\", "
+				"\"increment <skill> <count>\", \"modifier <stat> <amount>\" or \"skillxp <skill key> <m>\"; "
+				"skipped",
 				line);
 			continue;
 		}
 		if (!convertible(command)) {
 			SKSE::log::error(
-				"Test CSF command \"{}\": {} is not a finite magnitude or a whole count of 0 to {}; skipped", line,
-				command.amount, (std::numeric_limits<std::uint32_t>::max)());
+				"Test CSF command \"{}\": {} is not an amount this command takes; skipped", line,
+				command.amount);
 			continue;
 		}
 		commands.push_back(std::move(command));
@@ -158,8 +172,50 @@ std::vector<CsfCommand> readCsfCommands()
 	return commands;
 }
 
+// Sets the modifier of the player's stat under kTestKey.
+void runModifierCommand(const CsfCommand& command)
+{
+	const auto change = withService([&](StatsService& service) {
+		TestChange result;
+		record(result, service.player(),
+			service.setModifier(service.player(), StatId{ command.skill }, kTestKey,
+				static_cast<std::int32_t>(command.amount)),
+			"modifier");
+		return result;
+	});
+	if (!change || !change->errors.empty()) {
+		SKSE::log::error("Test command: modifier {} {} not set: {}", command.skill, command.amount,
+			change ? change->errors.front() : "no stats service");
+		return;
+	}
+	SKSE::log::info("Test command: modifier {} {} set", command.skill, command.amount);
+	applyAvDeltas("test command", change->deltas);
+}
+
+// Sets the XP modifier on the skill's own XP under kTestKey.
+void runSkillXpCommand(const CsfCommand& command)
+{
+	const auto set = withService([&](StatsService& service) {
+		return service.setXpModifier(kTestKey, XpModifierKind::SkillXp, command.skill, command.amount);
+	});
+	if (!set.value_or(false)) {
+		SKSE::log::error("Test command: skillxp {} {} not set: {}", command.skill, command.amount,
+			set ? "rejected" : "no stats service");
+		return;
+	}
+	SKSE::log::info("Test command: skillxp {} {} set", command.skill, command.amount);
+}
+
 void runCsfCommand(const CsfCommand& command)
 {
+	if (command.verb == "modifier") {
+		runModifierCommand(command);
+		return;
+	}
+	if (command.verb == "skillxp") {
+		runSkillXpCommand(command);
+		return;
+	}
 	SKSE::log::info("Test CSF command: {} {} {} through CSF's interface on thread {}", command.verb, command.skill,
 		command.amount, REX::W32::GetCurrentThreadId());
 	const bool called = command.verb == "advance" ?

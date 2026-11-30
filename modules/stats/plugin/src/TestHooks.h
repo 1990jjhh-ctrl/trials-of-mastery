@@ -50,7 +50,10 @@ void testLogSkillXpGrant(const SkillXpAward& award);
 // When a menu closes, runs the commands of the file kTestCsfFile names
 // through the interface of Custom Skills Framework (CSF), once for each
 // change of the file: one per line, "advance <skill ID> <magnitude>" or
-// "increment <skill ID> <count>". The skyrim-mcp bridge can neither call
+// "increment <skill ID> <count>". Two more change the stats service, as the
+// API (A1) will: "modifier <stat> <amount>" sets a modifier on the player's
+// stat, and "skillxp <skill key> <m>" an XP modifier on the skill's XP, each
+// under the test's key; an amount of 0 undoes it. The skyrim-mcp bridge can neither call
 // CSF's interface nor open the console, but it can close a menu. Call once,
 // at kDataLoaded.
 void testRegisterCsfCommands();
