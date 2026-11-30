@@ -223,6 +223,7 @@ Status levels and domain ownership are defined in the [overview](../PRD.md#5-com
 | Mannaz - Integrated Races of Skyrim (Nexus 87219) | Compatible | Sets race boosts and bonuses | Mostly boosts, usable as they are; test, tweaks may follow |
 | Valhalla Combat | Incompatible | Changes stamina, damage and blocking in ways that conflict with stat effects | Detected at load (ST-28) |
 | Combat overhauls (Wildcat) | Compatible | Damage, stamina and blocking formulas | The combat mod owns formulas; test balance |
+| dragon souls to attributes.esp | Patch | Its altar sells Health, Magicka and Stamina for dragon souls | The patch replaces these options with options for the stats; the details are open ([§10](#10-open-questions)) |
 | Level-up menu mods | Compatible | Change or replace the vanilla level-up menu | The stat box replaces the vanilla level-up menu (ST-19); test which one opens |
 | UI mods (SkyUI) | Compatible | None | The stat box is a native message box (ST-24) |
 
@@ -258,3 +259,11 @@ Status levels and domain ownership are defined in the [overview](../PRD.md#5-com
 - PER XP for fighting (ST-15): what counts as fighting and how much XP it gives.
 - END's resistance to poison, fall damage mitigation and breath duration (ST-11): their default curves. They are set later and must stay small.
 - Sneak reveal (ST-13a): how the cue looks (a shader, a HUD marker, ...), the range curve from PER, and whether the NPC must be in the player's line of sight.
+- Patch for dragon souls to attributes.esp ([§7.9](#79-compatibility)):
+  - How many points does a dragon soul buy, and does the price rise?
+  - Are the bought points accumulated points, like free points (ST-20), or something else?
+  - Which stats does the altar offer: only the core stats, or registered stats too?
+  - Do the altar's Perk and Carry Weight options stay unchanged?
+  - What happens to Health, Magicka and Stamina bought before the patch was installed?
+  - Is the patch part of v1, or does it come later?
+  - Can the API (ST-26) do what the patch needs, giving the player points in a chosen stat? It lists no operation that adds points. It can add XP, set stat values (listed for NPC setup), and add modifiers and base adjustments; whether one of these fits, also for the player, is open.
