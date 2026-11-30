@@ -1,5 +1,7 @@
 #include "LevelUpHook.h"
 
+#include "LevelUps.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -154,12 +156,21 @@ AdvanceLevel currentAdvanceLevel()
 
 // Replaces the call that opens the LevelUp menu. The level and the perk point
 // are the skills menu's own work around this call; what is left is the part of
-// the confirm callback that comes after the +10.
+// the confirm callback that comes after the +10. Then the level-up counts
+// (LevelUps.h): this is the only place that counts one (ST-18).
 void finishLevelUp()
 {
-	SKSE::log::info("LevelUp menu suppressed: {}", playerState());
-	currentAdvanceLevel()(RE::PlayerCharacter::GetSingleton()->GetPlayerRuntimeData().skills, false);
-	SKSE::log::info("Level-up finished without the attribute reward: {}", playerState());
+	auto*              player = RE::PlayerCharacter::GetSingleton();
+	auto*              skills = player->GetPlayerRuntimeData().skills;
+	const std::int32_t level = player->GetLevel();
+	SKSE::log::info("LevelUp menu suppressed on thread {}: {}", REX::W32::GetCurrentThreadId(), playerState());
+	currentAdvanceLevel()(skills, false);
+	// The skills menu checks the same at its next update to run the next
+	// level-up (S1 result).
+	const bool anotherPending = skills->CanLevelUp();
+	SKSE::log::info("Level-up finished without the attribute reward: {}{}", playerState(),
+		anotherPending ? "; the XP covers another level-up" : "");
+	handlePlayerLevelUp(level, anotherPending);
 }
 
 class Diagnostics final :
@@ -175,7 +186,8 @@ public:
 		}
 		const std::string_view name{ event->menuName.c_str() };
 		if (name == RE::StatsMenu::MENU_NAME || name == RE::LevelUpMenu::MENU_NAME) {
-			SKSE::log::debug("{} {}: {}", name, event->opening ? "opened" : "closed", playerState());
+			SKSE::log::info("{} {} on thread {}: {}", name, event->opening ? "opened" : "closed",
+				REX::W32::GetCurrentThreadId(), playerState());
 		}
 		return RE::BSEventNotifyControl::kContinue;
 	}
@@ -184,7 +196,8 @@ public:
 		RE::BSTEventSource<RE::LevelIncrease::Event>*) override
 	{
 		if (event != nullptr) {
-			SKSE::log::debug("LevelIncrease event, new level {}: {}", event->newLevel, playerState());
+			SKSE::log::info("LevelIncrease event, new level {} on thread {} (not counted, ST-18): {}", event->newLevel,
+				REX::W32::GetCurrentThreadId(), playerState());
 		}
 		return RE::BSEventNotifyControl::kContinue;
 	}
@@ -194,7 +207,10 @@ Diagnostics g_diagnostics;
 
 // Replaces the call that shows the "Leveling Up" tutorial, which asks the
 // player to choose Health, Magicka or Stamina.
-void skipLevelUpTutorial(std::int32_t /*tutorial*/) {}
+void skipLevelUpTutorial(std::int32_t /*tutorial*/)
+{
+	SKSE::log::info("\"Leveling Up\" tutorial skipped on thread {}", REX::W32::GetCurrentThreadId());
+}
 
 // The call that shows the level-up tutorial in StatsMenu::ProcessMessage: the
 // only call to kShowTutorialOnce there that loads kLevelUpTutorialBytes first.

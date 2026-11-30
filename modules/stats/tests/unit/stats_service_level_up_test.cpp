@@ -197,3 +197,23 @@ TEST_CASE("point assignment can be claimed", "[stats_service][level_up]")
 	REQUIRE(stats.assignFreePoint(kStr));
 	CHECK(stats.pendingPoints() == 2);
 }
+
+TEST_CASE("advancesAt says whether a level-up advances", "[stats_service][level_up]")
+{
+	StatsService stats = serviceWithTrainedPlayer();
+
+	CHECK(stats.advancesAt(5));
+	CHECK(stats.advancesAt(10));
+	CHECK_FALSE(stats.advancesAt(4));
+	CHECK_FALSE(stats.advancesAt(0));
+	CHECK_FALSE(stats.advancesAt(-5));
+
+	REQUIRE(stats.setN(3));
+	CHECK(stats.advancesAt(6));
+	CHECK_FALSE(stats.advancesAt(5));
+
+	REQUIRE(stats.claimAdvancing("Mastery"));
+	CHECK_FALSE(stats.advancesAt(6));
+	stats.onPlayerLevelUp(6);
+	CHECK_FALSE(strAdvanced(stats));
+}

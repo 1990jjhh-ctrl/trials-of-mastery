@@ -15,6 +15,7 @@ add_library(tom_stats_core STATIC
     core/src/curve_parse.cpp
     core/src/effects.cpp
     core/src/kept_record.cpp
+    core/src/level_up_batch.cpp
     core/src/persistence.cpp
     core/src/skill_level_ups.cpp
     core/src/stat_box_format.cpp
@@ -52,6 +53,7 @@ if(TOM_BUILD_TESTS)
         tests/unit/effects_test.cpp
         tests/unit/json_schema.cpp
         tests/unit/kept_record_test.cpp
+        tests/unit/level_up_batch_test.cpp
         tests/unit/persistence_test.cpp
         tests/unit/settings_test.cpp
         tests/unit/skill_level_ups_test.cpp
@@ -87,6 +89,7 @@ if(TOM_BUILD_PLUGIN)
         plugin/src/CsfSkills.cpp
         plugin/src/GameConfig.cpp
         plugin/src/LevelUpHook.cpp
+        plugin/src/LevelUps.cpp
         plugin/src/main.cpp
         plugin/src/Messaging.cpp
         plugin/src/Serialization.cpp

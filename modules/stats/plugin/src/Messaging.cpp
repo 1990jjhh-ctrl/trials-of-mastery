@@ -4,6 +4,7 @@
 #include "CsfSkills.h"
 #include "GameConfig.h"
 #include "LevelUpHook.h"
+#include "LevelUps.h"
 #include "SkillTraining.h"
 #include "TestHooks.h"
 
@@ -47,9 +48,7 @@ void onDataLoaded()
 	loadConfigurationAndService();
 	registerRaceChangeSinks();
 	registerLevelUpDiagnostics();
-	if (!installLevelUpHook()) {
-		SKSE::log::error("The vanilla LevelUp menu is not replaced");
-	}
+	installLevelUpHandling();
 	registerSkillIncreaseSink();
 	installCsfSkillHooks();
 	testRegisterCsfCommands();
