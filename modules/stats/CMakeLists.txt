@@ -92,6 +92,7 @@ if(TOM_BUILD_PLUGIN)
         plugin/src/AvApplier.cpp
         plugin/src/CsfSkills.cpp
         plugin/src/GameConfig.cpp
+        plugin/src/HookSites.cpp
         plugin/src/LevelUpHook.cpp
         plugin/src/LevelUps.cpp
         plugin/src/main.cpp
