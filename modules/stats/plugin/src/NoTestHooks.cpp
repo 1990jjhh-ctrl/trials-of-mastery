@@ -28,4 +28,29 @@ void testLogSkillXpUse(const SkillXpAward& /*award*/, const std::optional<SkillU
 void testLogSkillXpGrant(const SkillXpAward& /*award*/) {}
 
 void testRegisterCsfCommands() {}
+
+std::filesystem::path testAddressLibrary(const std::filesystem::path& real)
+{
+	return real;
+}
+
+bool testMissesId(std::uint64_t /*id*/)
+{
+	return false;
+}
+
+std::optional<TrampolineMemory> testTrampolineMemory(std::string_view /*module*/, const TrampolineMemory& asked)
+{
+	return asked;
+}
+
+bool testFailsWrite(std::uintptr_t /*call*/)
+{
+	return false;
+}
+
+bool testHidesSkillIds()
+{
+	return false;
+}
 }

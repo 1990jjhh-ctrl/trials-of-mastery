@@ -18,11 +18,11 @@
 #include <cstring>
 #include <filesystem>
 #include <format>
-#include <limits>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace tom::stats
@@ -74,7 +74,6 @@ constexpr auto kModSkillUse = static_cast<std::uint8_t>(RE::BGSEntryPoint::ENTRY
 // call. Unique in 3.2.0.
 constexpr std::array<std::uint8_t, 7> kPerkEntryCall{ 0xB9, kModSkillUse, 0x00, 0x00, 0x00, 0xFF, 0x15 };
 constexpr std::size_t                 kMoveEcxLength = 5;
-constexpr std::size_t                 kIndirectCallLength = 6;
 // mov rax, [r14 + 0x40], right after the perk entry call: Advance loads the
 // level global from where 3.2.0's Skill holds it.
 constexpr std::array<std::uint8_t, 4> kLoadLevelGlobal{ 0x49, 0x8B, 0x46, 0x40 };
@@ -136,9 +135,6 @@ constexpr std::size_t                 kPerkEntryStubSize = kPerkEntryStub.size()
 // CustomSkills.dll.
 constexpr std::size_t kCsfTrampolineSize = kNearCallJumpSize + kPerkEntryStubSize + kIndirectCallPointerSize;
 
-constexpr std::uint8_t kCallOpcode = 0xE8;
-constexpr std::size_t  kCallLength = 5;
-
 // --- Reading CustomSkills.dll ----------------------------------------------------
 
 // IMAGE_SCN_MEM_EXECUTE and IMAGE_DIRECTORY_ENTRY_EXCEPTION, whose names
@@ -193,11 +189,6 @@ std::optional<ModuleImage> moduleImage(const wchar_t* name)
 	return image;
 }
 
-std::span<const std::uint8_t> codeAt(std::uintptr_t begin, std::size_t length)
-{
-	return { reinterpret_cast<const std::uint8_t*>(begin), length };
-}
-
 bool contains(std::span<const std::uint8_t> code, std::span<const std::uint8_t> pattern)
 {
 	return !findAll(code, pattern).empty();
@@ -214,28 +205,14 @@ std::optional<RuntimeFunction> functionAt(const ModuleImage& image, std::uintptr
 	return std::nullopt;
 }
 
-std::uintptr_t callTarget(std::uintptr_t at)
-{
-	std::int32_t displacement = 0;
-	std::memcpy(&displacement, reinterpret_cast<const void*>(at + 1), sizeof(displacement));
-	return at + kCallLength + static_cast<std::intptr_t>(displacement);
-}
-
-void addCallsTo(const CodeRange& range, std::uintptr_t target, std::vector<std::uintptr_t>& calls)
-{
-	for (auto at = range.begin; at + kCallLength <= range.begin + range.size; ++at) {
-		if (*reinterpret_cast<const std::uint8_t*>(at) == kCallOpcode && callTarget(at) == target) {
-			calls.push_back(at);
-		}
-	}
-}
-
-// Every E8 call to target in the DLL's code.
-std::vector<std::uintptr_t> findCallsTo(const ModuleImage& image, std::uintptr_t target)
+// Every near call to target in the DLL's code.
+std::vector<std::uintptr_t> findImageCallsTo(const ModuleImage& image, std::uintptr_t target)
 {
 	std::vector<std::uintptr_t> calls;
 	for (const auto& range : image.code) {
-		addCallsTo(range, target, calls);
+		for (const auto offset : findCallsTo(codeAt(range.begin, range.size), range.begin, target)) {
+			calls.push_back(range.begin + offset);
+		}
 	}
 	return calls;
 }
@@ -250,8 +227,8 @@ std::uintptr_t callSlot(std::uintptr_t call)
 }
 
 // Whether the call [rip + disp32] at `call` goes through a pointer in the DLL
-// that holds HandleEntryPoint.
-bool callsHandleEntryPoint(const ModuleImage& image, std::uintptr_t call)
+// that holds HandleEntryPoint's address.
+bool callsHandleEntryPoint(const ModuleImage& image, std::uintptr_t call, std::uintptr_t handleEntryPoint)
 {
 	const auto     slot = callSlot(call);
 	std::uintptr_t pointer = 0;
@@ -259,25 +236,25 @@ bool callsHandleEntryPoint(const ModuleImage& image, std::uintptr_t call)
 		return false;
 	}
 	std::memcpy(&pointer, reinterpret_cast<const void*>(slot), sizeof(pointer));
-	return pointer == kHandleEntryPoint.address();
+	return pointer == handleEntryPoint;
 }
 
-void addPerkEntryCalls(const ModuleImage& image, const CodeRange& range, std::vector<std::uintptr_t>& calls)
+void addPerkEntryCalls(const ModuleImage& image, const CodeRange& range, std::uintptr_t handleEntryPoint, std::vector<std::uintptr_t>& calls)
 {
 	for (const auto at : findAll(codeAt(range.begin, range.size), kPerkEntryCall)) {
 		const auto call = range.begin + at + kMoveEcxLength;
-		if (callsHandleEntryPoint(image, call)) {
+		if (callsHandleEntryPoint(image, call, handleEntryPoint)) {
 			calls.push_back(call);
 		}
 	}
 }
 
 // Advance's Mod Skill Use calls of HandleEntryPoint.
-std::vector<std::uintptr_t> findPerkEntryCalls(const ModuleImage& image)
+std::vector<std::uintptr_t> findPerkEntryCalls(const ModuleImage& image, std::uintptr_t handleEntryPoint)
 {
 	std::vector<std::uintptr_t> calls;
 	for (const auto& range : image.code) {
-		addPerkEntryCalls(image, range, calls);
+		addPerkEntryCalls(image, range, handleEntryPoint, calls);
 	}
 	return calls;
 }
@@ -308,9 +285,9 @@ struct CsfSites
 	std::vector<std::uintptr_t> callers;  // in the order of kAdvanceCallers
 };
 
-std::optional<std::uintptr_t> findAdvance(const ModuleImage& image)
+std::optional<std::uintptr_t> findAdvance(const ModuleImage& image, std::uintptr_t handleEntryPoint)
 {
-	const auto calls = findPerkEntryCalls(image);
+	const auto calls = findPerkEntryCalls(image, handleEntryPoint);
 	if (calls.size() != 1) {
 		SKSE::log::error("CSF: expected one Mod Skill Use call of HandleEntryPoint in CustomSkills.dll, found {}",
 			calls.size());
@@ -333,13 +310,13 @@ std::optional<std::uintptr_t> findAdvance(const ModuleImage& image)
 	return image.base + kAdvanceRva;
 }
 
-std::optional<CsfSites> findCsfSites(const ModuleImage& image)
+std::optional<CsfSites> findCsfSites(const ModuleImage& image, std::uintptr_t handleEntryPoint)
 {
-	const auto advance = findAdvance(image);
+	const auto advance = findAdvance(image, handleEntryPoint);
 	if (!advance) {
 		return std::nullopt;
 	}
-	auto calls = findCallsTo(image, *advance);
+	auto calls = findImageCallsTo(image, *advance);
 	std::ranges::sort(calls);
 	std::vector<std::uint32_t> rvas;
 	for (const auto call : calls) {
@@ -367,74 +344,17 @@ std::optional<CsfSites> findCsfSites(const ModuleImage& image)
 
 // --- The trampoline near CustomSkills.dll ------------------------------------------
 
-// MEM_FREE, MEM_COMMIT, MEM_RESERVE and PAGE_EXECUTE_READWRITE, whose names
-// windows.h takes as macros.
-constexpr std::uint32_t kMemFree = 0x10000;
-constexpr std::uint32_t kMemCommit = 0x1000;
-constexpr std::uint32_t kMemReserve = 0x2000;
-constexpr std::uint32_t kPageExecuteReadWrite = 0x40;
-
-// Commits `size` bytes at the first address from `at` on, rounded up to
-// `granularity`, if the region holds them and the address is at most `last`.
-void* allocateIn(const REX::W32::MEMORY_BASIC_INFORMATION& region, std::uintptr_t at, std::size_t size,
-	std::uintptr_t last, std::uintptr_t granularity)
-{
-	const auto regionBase = reinterpret_cast<std::uintptr_t>(region.baseAddress);
-	const auto regionEnd = regionBase + region.regionSize;
-	const auto candidate = ((std::max)(regionBase, at) + granularity - 1) / granularity * granularity;
-	if (region.state != kMemFree || candidate + size > regionEnd || candidate > last) {
-		return nullptr;
-	}
-	return REX::W32::VirtualAlloc(reinterpret_cast<void*>(candidate), size, kMemCommit | kMemReserve,
-		kPageExecuteReadWrite);
-}
-
-// Free memory of `size` bytes within 2 GB above or below `address`, or
-// nullptr. SKSE::Trampoline::create() does the same search, but shows a
-// message box and ends the game when it fails, which D9 rules out.
-void* allocateNear(std::uintptr_t address, std::size_t size)
-{
-	constexpr std::uintptr_t kRange = std::uintptr_t{ 1 } << 31;
-	REX::W32::SYSTEM_INFO    system{};
-	REX::W32::GetSystemInfo(&system);
-	const std::uintptr_t granularity = system.allocationGranularity;
-	std::uintptr_t       at = address > kRange ? address - kRange : 0;
-	const std::uintptr_t last = address + kRange - size;
-	while (at < last) {
-		REX::W32::MEMORY_BASIC_INFORMATION region{};
-		if (REX::W32::VirtualQuery(reinterpret_cast<const void*>(at), &region, sizeof(region)) == 0) {
-			return nullptr;
-		}
-		if (void* memory = allocateIn(region, at, size, last, granularity)) {
-			return memory;
-		}
-		at = reinterpret_cast<std::uintptr_t>(region.baseAddress) + region.regionSize;
-	}
-	return nullptr;
-}
-
-// Never released: the hooks jump through it until the game ends.
 SKSE::Trampoline g_csfTrampoline{ "CSF" };
-std::uintptr_t   g_csfTrampolineBase = 0;
 
 bool createCsfTrampoline(const ModuleImage& image)
 {
-	// Near the end of the DLL, as SKSE does for the game.
-	void* memory = allocateNear(image.base + image.size, kCsfTrampolineSize);
-	if (memory == nullptr) {
-		SKSE::log::error("CSF: no memory for a trampoline within reach of CustomSkills.dll");
+	const auto memory = createTrampoline(g_csfTrampoline, "CustomSkills.dll", image.base + image.size, kCsfTrampolineSize);
+	if (!memory) {
+		SKSE::log::error("CSF: {}", memory.error());
 		return false;
 	}
-	g_csfTrampoline.set_trampoline(memory, kCsfTrampolineSize);
-	g_csfTrampolineBase = reinterpret_cast<std::uintptr_t>(memory);
-	SKSE::log::info("CSF: trampoline at {:#x}, {:#x} bytes", reinterpret_cast<std::uintptr_t>(memory),
-		kCsfTrampolineSize);
+	SKSE::log::info("CSF: trampoline at {:#x}, {:#x} bytes", *memory, g_csfTrampoline.capacity());
 	return true;
-}
-
-bool trampolineInReach(std::uintptr_t from)
-{
-	return inRel32(from, g_csfTrampolineBase) && inRel32(from, g_csfTrampolineBase + kCsfTrampolineSize);
 }
 
 // --- CSF's Skill ---------------------------------------------------------------------
@@ -453,7 +373,7 @@ T readAt(const CsfSkill* skill, std::size_t offset)
 // capacity do not fit that layout.
 std::optional<std::string> skillId(const CsfSkill* skill)
 {
-	if (skill == nullptr) {
+	if (skill == nullptr || testHidesSkillIds()) {
 		return std::nullopt;
 	}
 	const auto size = readAt<std::size_t>(skill, kSkillIdOffset + kStringSizeOffset);
@@ -480,7 +400,9 @@ std::optional<std::int32_t> levelOf(const CsfSkill* skill)
 
 // --- Training ------------------------------------------------------------------------
 
-// Both parts are set once and never cleared; training needs both.
+// Both parts are set once and never cleared; training needs both. The first
+// is set only once all five Advance calls are hooked: with fewer, some of a
+// skill's levels would train and others not, so none does (D9).
 std::atomic<bool>          g_hooksInstalled{ false };
 std::atomic<bool>          g_sinkRegistered{ false };
 std::atomic<CsfInterface*> g_interface{ nullptr };
@@ -500,6 +422,38 @@ struct OpenCall
 };
 
 thread_local SkillAdvanceCalls<OpenCall> t_calls;
+
+// Why the hooked call that is open trains nothing, for the sink; empty when
+// none is open or its levels are followed.
+thread_local std::string_view t_notFollowed;
+
+// Sets t_notFollowed for one call, however Advance returns.
+class NotFollowedScope
+{
+public:
+	explicit NotFollowedScope(std::string_view reason) :
+		outer_(std::exchange(t_notFollowed, reason)) {}
+	NotFollowedScope(const NotFollowedScope&) = delete;
+	NotFollowedScope& operator=(const NotFollowedScope&) = delete;
+	~NotFollowedScope() { t_notFollowed = outer_; }
+
+private:
+	std::string_view outer_;
+};
+
+// Once per session: the cause, another layout of Skill, is the same for every
+// skill. A skill use without an ID gets no learning bonus either: what is
+// read is then no Skill as in 3.2.0.
+void warnNoSkillId()
+{
+	static std::atomic<bool> warned{ false };
+	if (warned.exchange(true)) {
+		return;
+	}
+	SKSE::log::warn(
+		"CSF: the ID of a skill cannot be read where CSF 3.2.0 has it; such a skill gets no learning bonus and no "
+		"skill XP modifiers, and trains no stats (logged once)");
+}
 
 void train(std::string_view cause, const std::string& id, const std::vector<std::int32_t>& levels)
 {
@@ -538,12 +492,22 @@ public:
 	~CallScope() { t_calls.end(); }
 };
 
-// Replaces each direct call of Skill::Advance.
+// Replaces each direct call of Skill::Advance. While training is off, it only
+// calls Advance.
 void advanceCall(CsfSkill* skill, float magnitude, RE::TESForm* object, bool isSkillUse, bool hideNotification)
 {
-	const auto id = trainingOn() ? skillId(skill) : std::nullopt;
+	if (!trainingOn()) {
+		callAdvance(skill, magnitude, object, isSkillUse, hideNotification);
+		return;
+	}
+	const auto id = skillId(skill);
 	const auto before = id ? levelOf(skill) : std::nullopt;
 	if (!before) {
+		if (!id) {
+			warnNoSkillId();
+		}
+		const NotFollowedScope scope(id ? "the level of the skill advanced cannot be read" :
+										  "the ID of the skill advanced cannot be read");
 		callAdvance(skill, magnitude, object, isSkillUse, hideNotification);
 		return;
 	}
@@ -591,6 +555,7 @@ void csfPerkEntryCall(std::uint32_t entryPoint, RE::Actor* owner, float* xp, con
 	(*g_handleEntryPoint)(entryPoint, owner, xp);
 	const auto id = skillId(skill);
 	if (!id) {
+		warnNoSkillId();
 		return;
 	}
 	const auto         key = g_keys.find(*id);
@@ -610,12 +575,17 @@ public:
 	RE::BSEventNotifyControl ProcessEvent(const CsfSkillIncreaseEvent* event,
 		RE::BSTEventSource<CsfSkillIncreaseEvent>*) override
 	{
+		// With training off, the install said so once.
 		if (event == nullptr || event->skillId == nullptr || !trainingOn()) {
 			return RE::BSEventNotifyControl::kContinue;
 		}
 		const std::string id{ event->skillId };
 		const auto        thread = REX::W32::GetCurrentThreadId();
 		const auto*       call = t_calls.innermost(id);
+		if (call == nullptr && !t_notFollowed.empty()) {
+			SKSE::log::warn("CSF skill increase of {} on thread {}: {}; trains nothing", id, thread, t_notFollowed);
+			return RE::BSEventNotifyControl::kContinue;
+		}
 		if (call == nullptr) {
 			SKSE::log::info("CSF skill increase of {} on thread {} outside a hooked Advance call; trains nothing", id,
 				thread);
@@ -665,6 +635,10 @@ void onCsfMessage(SKSE::MessagingInterface::Message* message)
 			csf->interfaceVersion);
 		return;
 	}
+	if (const auto known = AddressLookup{}.requireWithSink({}); !known) {
+		SKSE::log::error("CSF: {}; CSF skills train no stats this session", known.error());
+		return;
+	}
 	source->AddEventSink(&g_csfSkillIncreases);
 	g_sinkRegistered = true;
 	SKSE::log::info(
@@ -682,19 +656,29 @@ void readKeys()
 	SKSE::log::info("CSF configs in {}: {} skill key(s)", kCsfConfigFolder, g_keys.size());
 }
 
-bool writeHooks(const CsfSites& sites, const ModuleImage& image)
+// Hooks all the calls of Advance; false, logged, if one of them cannot be.
+// The ones written before it stay and only call Advance (trainingOn()).
+bool writeHooks(const CsfSites& sites)
 {
+	std::vector<std::uintptr_t> ends;
 	for (const auto call : sites.callers) {
-		if (!trampolineInReach(call + kCallLength)) {
-			SKSE::log::error("CSF: the call of Skill::Advance at RVA {:#x} is out of the trampoline's reach",
-				call - image.base);
-			return false;
-		}
+		ends.push_back(call + kNearCallLength);
+	}
+	if (const auto room = checkTrampoline(g_csfTrampoline, kNearCallJumpSize, ends); !room) {
+		SKSE::log::error("CSF: the calls of Skill::Advance: {}", room.error());
+		return false;
 	}
 	g_advance = reinterpret_cast<Advance>(sites.advance);
 	for (std::size_t i = 0; i < sites.callers.size(); ++i) {
-		g_csfTrampoline.write_call<kCallLength>(sites.callers[i], &advanceCall);
-		const auto& caller = kAdvanceCallers[i];
+		if (!writeNearCall(g_csfTrampoline, sites.callers[i], reinterpret_cast<std::uintptr_t>(&advanceCall))) {
+			SKSE::log::error(
+				"CSF: the call of Skill::Advance at RVA {:#x}, {}, could not be written; the {} call(s) hooked before "
+				"it only call Skill::Advance",
+				kAdvanceCallers[i].rva, kAdvanceCallers[i].name, i);
+			return false;
+		}
+	}
+	for (const auto& caller : kAdvanceCallers) {
 		SKSE::log::info("CSF: hooked the call of Skill::Advance at RVA {:#x}, {}, {}", caller.rva, caller.name,
 			kindText(caller.isUse));
 	}
@@ -702,10 +686,14 @@ bool writeHooks(const CsfSites& sites, const ModuleImage& image)
 }
 
 // Finds and hooks the calls of Advance. Returns Advance's address, or nullopt
-// when nothing was hooked.
-std::optional<std::uintptr_t> installAdvanceCallHooks(const ModuleImage& image)
+// and a log line when not all of them are hooked.
+std::optional<std::uintptr_t> installAdvanceCallHooks(const ModuleImage& image, const AddressLookup& ids)
 {
-	const auto sites = findCsfSites(image);
+	if (const auto known = ids.require(std::array{ kHandleEntryPoint }); !known) {
+		SKSE::log::error("CSF: {}; CSF skills train no stats this session", known.error());
+		return std::nullopt;
+	}
+	const auto sites = findCsfSites(image, *ids.find(kHandleEntryPoint));
 	if (!sites) {
 		SKSE::log::error("CSF: not CSF 3.2.0's code; CSF skills train no stats this session");
 		return std::nullopt;
@@ -715,7 +703,7 @@ std::optional<std::uintptr_t> installAdvanceCallHooks(const ModuleImage& image)
 		return std::nullopt;
 	}
 	readKeys();
-	if (!writeHooks(*sites, image)) {
+	if (!writeHooks(*sites)) {
 		SKSE::log::error("CSF: the Advance calls are not hooked; CSF skills train no stats this session");
 		return std::nullopt;
 	}
@@ -737,10 +725,6 @@ bool holdsSkillInR14(std::uintptr_t advance)
 // as it is, if it cannot be hooked; the Advance call hooks are not touched.
 bool installPerkEntryHook(const ModuleImage& image, std::uintptr_t advance)
 {
-	if (!withService([](const StatsService& /*service*/) {})) {
-		SKSE::log::warn("CSF: there is no stats service for the skill XP");
-		return false;
-	}
 	const auto call = advance + kPerkEntryOffset;
 	if (!holdsSkillInR14(advance)) {
 		SKSE::log::error(
@@ -760,9 +744,7 @@ bool installPerkEntryHook(const ModuleImage& image, std::uintptr_t advance)
 	std::memcpy(stub + kPerkEntryStub.size(), &target, sizeof(target));
 	const auto slot = callSlot(call);
 	g_handleEntryPoint = reinterpret_cast<const HandleEntryPoint*>(slot);
-	g_csfTrampoline.write_call<kIndirectCallLength>(call, reinterpret_cast<std::uintptr_t>(stub));
-	// SKSE's write fails silently when the code cannot be made writable.
-	if (callSlot(call) == slot) {
+	if (!writeIndirectCall(g_csfTrampoline, call, reinterpret_cast<std::uintptr_t>(stub))) {
 		SKSE::log::error("CSF: the perk entry call at RVA {:#x} could not be written", call - image.base);
 		return false;
 	}
@@ -783,7 +765,7 @@ void registerCsfListener()
 	SKSE::log::info("CSF: listening for the interface of {}", kCsfSender);
 }
 
-void installCsfSkillHooks()
+void installCsfSkillHooks(const AddressLookup& ids)
 {
 	const auto thread = REX::W32::GetCurrentThreadId();
 	const auto image = moduleImage(kCsfModule);
@@ -793,7 +775,14 @@ void installCsfSkillHooks()
 	}
 	SKSE::log::info("CSF: CustomSkills.dll at {:#x}, {:#x} bytes; installing on thread {}", image->base, image->size,
 		thread);
-	const auto advance = installAdvanceCallHooks(*image);
+	const auto advance = installAdvanceCallHooks(*image, ids);
+	if (advance && !withService([](const StatsService& /*service*/) {})) {
+		SKSE::log::warn(
+			"CSF: no stats service on thread {}, so the perk entry call is not hooked; the learning bonus and the "
+			"skill XP modifiers are off for CSF skills this session",
+			thread);
+		return;
+	}
 	if (!advance || !installPerkEntryHook(*image, *advance)) {
 		SKSE::log::error(
 			"CSF: the perk entry call is not hooked; the learning bonus and the skill XP modifiers are off for CSF "

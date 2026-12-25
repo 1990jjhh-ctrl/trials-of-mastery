@@ -53,6 +53,10 @@ using HandleEntryPoint = void (*)(std::uint32_t, RE::Actor*, float*);
 // The targets of the replaced calls. Set before the calls are patched.
 SkillXpRoutine   g_skillXpRoutine = nullptr;
 HandleEntryPoint g_handleEntryPoint = nullptr;
+// Set once both calls are written. Until then, perkEntryCall() only calls its
+// target, so the game's XP stays; the mark that useCall() sets has no effect
+// then.
+std::atomic<bool> g_installed{ false };
 
 thread_local SkillUseMark<RE::ActorValue> t_use;
 
@@ -90,6 +94,10 @@ void useCall(RE::PlayerCharacter::PlayerSkills* skills, RE::ActorValue skill, fl
 // Replaces the routine's Mod Skill Use call, for uses and whole levels.
 void perkEntryCall(std::uint32_t entryPoint, RE::Actor* owner, float* xp)
 {
+	if (!g_installed) {
+		g_handleEntryPoint(entryPoint, owner, xp);
+		return;
+	}
 	const auto  use = t_use.take();
 	const float before = *xp;
 	g_handleEntryPoint(entryPoint, owner, xp);
@@ -109,7 +117,7 @@ void perkEntryCall(std::uint32_t entryPoint, RE::Actor* owner, float* xp)
 std::expected<CodeCall, std::string> findCall(std::uintptr_t address, std::size_t length,
 	std::span<const std::uint8_t> prefix)
 {
-	return findCallAfter({ reinterpret_cast<const std::uint8_t*>(address), length }, address, prefix);
+	return findCallAfter(codeAt(address, length), address, prefix);
 }
 
 struct Addresses
@@ -119,31 +127,24 @@ struct Addresses
 	std::uintptr_t handleEntryPoint = 0;
 };
 
-// The addresses of the IDs above, or nullopt and a log line for a missing one.
-std::optional<Addresses> findAddresses()
+// The addresses of the IDs above, or nullopt and a log line if one is missing.
+std::optional<Addresses> findAddresses(const AddressLookup& ids)
 {
-	const AddressLookup lookup;
-	const auto          find = [&lookup](REL::ID id) {
-		const auto address = lookup.find(id);
-		if (!address) {
-			SKSE::log::error("Skill XP: the Address Library has no ID {}", id.id());
-		}
-		return address;
-	};
-	const auto useSkill = find(kUseSkill);
-	const auto skillXpRoutine = find(kSkillXpRoutine);
-	const auto handleEntryPoint = find(kHandleEntryPoint);
-	if (!useSkill || !skillXpRoutine || !handleEntryPoint) {
+	if (const auto known = ids.require(std::array{ kUseSkill, kSkillXpRoutine, kHandleEntryPoint }); !known) {
+		SKSE::log::error("Skill XP: {}", known.error());
 		return std::nullopt;
 	}
-	return Addresses{ .useSkill = *useSkill, .skillXpRoutine = *skillXpRoutine, .handleEntryPoint = *handleEntryPoint };
+	return Addresses{ .useSkill = *ids.find(kUseSkill),
+		.skillXpRoutine = *ids.find(kSkillXpRoutine),
+		.handleEntryPoint = *ids.find(kHandleEntryPoint) };
 }
 
 // Finds and checks both sites, then patches them. Returns false, and leaves
-// the game unpatched, if one of them is not as expected.
-bool installHooks()
+// the game's XP as it is, if one of them is not as expected or cannot be
+// written.
+bool installHooks(const AddressLookup& ids)
 {
-	const auto addresses = findAddresses();
+	const auto addresses = findAddresses(ids);
 	if (!addresses) {
 		return false;
 	}
@@ -181,17 +182,19 @@ bool installHooks()
 	// there, which then calls the routine.
 	g_skillXpRoutine = reinterpret_cast<SkillXpRoutine>(useSite->target);
 	g_handleEntryPoint = reinterpret_cast<HandleEntryPoint>(perkSite->target);
-	// The perk entry call first: without the use's mark it changes nothing.
-	trampoline.write_call<kNearCallLength>(perkCallAt, &perkEntryCall);
-	trampoline.write_call<kNearCallLength>(useCallAt, &useCall);
-	// SKSE's write fails silently when the code cannot be made writable. One
-	// call alone changes no XP, so a half-written pair leaves the game's XP.
-	const auto usePatched = findCall(addresses->useSkill, kUseSkillScanLength, kUseCallPrefix);
-	const auto perkPatched = findCall(addresses->skillXpRoutine, kSkillXpRoutineScanLength, kPerkEntryPrefix);
-	if (usePatched == useSite || perkPatched == perkSite) {
-		SKSE::log::error("Skill XP: a call could not be written");
+	if (!writeNearCall(trampoline, perkCallAt, reinterpret_cast<std::uintptr_t>(&perkEntryCall))) {
+		SKSE::log::error("Skill XP: the Mod Skill Use call at {} + {:#x} could not be written", kSkillXpRoutine.id(),
+			perkSite->offset);
 		return false;
 	}
+	if (!writeNearCall(trampoline, useCallAt, reinterpret_cast<std::uintptr_t>(&useCall))) {
+		SKSE::log::error(
+			"Skill XP: the use's call of the skill XP routine at {} + {:#x} could not be written; the hooked Mod Skill "
+			"Use call only calls the game's function",
+			kUseSkill.id(), useSite->offset);
+		return false;
+	}
+	g_installed = true;
 	SKSE::log::info("Skill XP: hooked the Mod Skill Use call at {} + {:#x}, which goes to HandleEntryPoint ({})",
 		kSkillXpRoutine.id(), perkSite->offset, kHandleEntryPoint.id());
 	SKSE::log::info("Skill XP: hooked the use's call of the skill XP routine at {} + {:#x}, which goes to {:#x}{}",
@@ -224,7 +227,7 @@ float multiplySkillUseXp(const SkillXpAward& award)
 	return added;
 }
 
-void installSkillXpHooks()
+void installSkillXpHooks(const AddressLookup& ids)
 {
 	const auto thread = REX::W32::GetCurrentThreadId();
 	if (!withService([](const StatsService& /*service*/) {})) {
@@ -234,7 +237,7 @@ void installSkillXpHooks()
 			thread);
 		return;
 	}
-	if (!installHooks()) {
+	if (!installHooks(ids)) {
 		SKSE::log::error(
 			"Skill XP: the hooks are not installed; the learning bonus and the skill XP modifiers are off for vanilla "
 			"skills this session");

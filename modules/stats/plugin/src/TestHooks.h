@@ -4,7 +4,9 @@
 
 #include "tom/stats/core/skill_xp.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string_view>
 
@@ -15,11 +17,12 @@ class Actor;
 
 namespace tom::stats
 {
-// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G6.md). Only a
+// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G6a.md). Only a
 // test build has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in
 // every other build they do nothing (NoTestHooks.cpp).
 
-// Logs that this is a test build. Call once, at plugin load.
+// Logs that this is a test build and which failures it forces (below). Call
+// once, at plugin load.
 void testLogBuild();
 
 // After a load: if the file kTestChangeFile names exists in the game folder,
@@ -57,4 +60,37 @@ void testLogSkillXpGrant(const SkillXpAward& award);
 // CSF's interface nor open the console, but it can close a menu. Call once,
 // at kDataLoaded.
 void testRegisterCsfCommands();
+
+// Failed hook installs (Stats plan, G6a), as the file kTestFailFile names
+// asks for them, one per line; without the file, none. It is read once, at
+// plugin load.
+//
+// - "library <file>": the plugin checks this file as the Address Library.
+// - "id <ID>": the Address Library has no such ID.
+// - "trampoline <DLL or exe> <none, far or a number of bytes>": the
+//   trampoline near that module gets no memory, memory out of its reach, or
+//   that size.
+// - "write <ID> <hex offset>", "write csf <hex RVA>": the call there cannot be
+//   written.
+// - "skill-id": CSF skills' IDs cannot be read.
+
+// The Address Library file to check in place of `real`.
+[[nodiscard]] std::filesystem::path testAddressLibrary(const std::filesystem::path& real);
+
+[[nodiscard]] bool testMissesId(std::uint64_t id);
+
+// The memory to look for in place of `asked`, for a trampoline near `module`;
+// nullopt for none.
+struct TrampolineMemory
+{
+	std::uintptr_t moduleEnd = 0;  // within 2 GB of this address
+	std::size_t    size = 0;
+};
+[[nodiscard]] std::optional<TrampolineMemory> testTrampolineMemory(std::string_view module,
+	const TrampolineMemory&                                                         asked);
+
+// Whether the write to the call at this address is left out.
+[[nodiscard]] bool testFailsWrite(std::uintptr_t call);
+
+[[nodiscard]] bool testHidesSkillIds();
 }

@@ -1,6 +1,7 @@
 #include "SkillTraining.h"
 
 #include "AvApplier.h"
+#include "HookSites.h"
 #include "Service.h"
 #include "TestHooks.h"
 
@@ -8,6 +9,7 @@
 #include "tom/stats/core/skill_level_ups.h"
 #include "tom/stats/core/stats_service.h"
 
+#include <array>
 #include <cstddef>
 #include <expected>
 #include <format>
@@ -140,9 +142,16 @@ void trainSkillLevels(std::string_view cause, const std::string& skill, const st
 	}
 }
 
-void registerSkillIncreaseSink()
+void registerSkillIncreaseSink(const AddressLookup& ids)
 {
-	RE::SkillIncrease::GetEventSource()->AddEventSink(&g_skillIncreases);
+	const auto  known = ids.requireWithSink(std::array{ library_ids::kSkillIncreaseGetEventSource });
+	auto* const source = known ? RE::SkillIncrease::GetEventSource() : nullptr;
+	if (source == nullptr) {
+		SKSE::log::error("Skill training: {}; vanilla skills train no stats this session",
+			known ? "the game has no source of SkillIncrease events" : known.error());
+		return;
+	}
+	source->AddEventSink(&g_skillIncreases);
 	SKSE::log::info("Registered for the vanilla skills' SkillIncrease::Event");
 }
 }
