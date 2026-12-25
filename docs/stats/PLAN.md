@@ -1209,6 +1209,27 @@ Not covered:
   - `in-game` plus `log`, steps in `modules/stats/tests/ingame/G6a.md`: for each forced failure, its log line, no message box, no crash, its feature off for the session and the other hooks working; a level-up with G5's hook forced to fail follows [§8](PRD.md#8-constraints), and a skill use with a G6 hook forced to fail gets the game's XP. A normal install logs all hooks as in [G5.md](../../modules/stats/tests/ingame/G5.md#runs), run 1, and [G6.md](../../modules/stats/tests/ingame/G6.md#runs), run 1.
 - **Depends on:** G4, G5, G6.
 
+#### G6b Unchecked lookups of G1 to G3 are only logged
+
+- **Goal:** the Address Library lookups of G1 to G3 that can still end the game get the treatment G6a gave the hooks: one that fails is only logged, its feature is off for the session, and the game goes on ([D9](#decisions-taken)). User decisions of 2026-12-25: this is a task of its own, and it comes before G7. That later tasks wait for it is a planning choice ([Order and parallelism](#order-and-parallelism)).
+- **Covers:** D9 for G1, G2 and G3; [§8](PRD.md#8-constraints) where a failed lookup leaves the module without its stats; [ST-3](PRD.md#71-stats) for race changes that cannot be followed.
+- **Scope:** `modules/stats/plugin/src/` ([GameConfig.cpp](../../modules/stats/plugin/src/GameConfig.cpp), [ActorLifecycle.cpp](../../modules/stats/plugin/src/ActorLifecycle.cpp), [AvApplier.cpp](../../modules/stats/plugin/src/AvApplier.cpp), [Messaging.cpp](../../modules/stats/plugin/src/Messaging.cpp), [main.cpp](../../modules/stats/plugin/src/main.cpp), [HookSites.h](../../modules/stats/plugin/src/HookSites.h), [HookSites.cpp](../../modules/stats/plugin/src/HookSites.cpp), [TestHooks.cpp](../../modules/stats/plugin/src/TestHooks.cpp), [NoTestHooks.cpp](../../modules/stats/plugin/src/NoTestHooks.cpp)), and the core where logic moves there.
+- **Known lookups**, from reading the code of #71, not reproduced. Each ends the game through CommonLibSSE-NG's `report_and_fail()` when its Address Library ID is missing ([G6a](#g6a-failed-hook-installs-are-only-logged), known gaps). The task checks them against the code first and searches these code paths for more:
+  - G1: `RE::TESDataHandler::GetSingleton()`, when the configuration loads (GameConfig.cpp).
+  - G2: in `registerRaceChangeSinks()` (ActorLifecycle.cpp), `RE::ScriptEventSourceHolder::GetSingleton()`, `RE::UI::GetSingleton()` and the IDs that `AddEventSink()` uses ([G6a.md, Not forced](../../modules/stats/tests/ingame/G6a.md#not-forced)); for the actors, `RE::PlayerCharacter::GetSingleton()` and `RE::TESForm::LookupByID()`.
+  - G3: in `applyAvDeltas()` (AvApplier.cpp), `RE::TESForm::LookupByID()`, `RE::ActorValueList::LookupActorValueByName()` and `RE::Actor::GetActorValueModifier()`. G4's training reaches them too, as does every later task that applies AvDeltas.
+- **Interfaces:**
+  - Uses G6a's `AddressLookup` ([HookSites.h](../../modules/stats/plugin/src/HookSites.h)) to check the IDs before the first call that would look them up, as G6a's installs do, and G6a's failure file to force failures in the test build.
+  - Takes the follow-ups of #71 that name it ([G6a](#g6a-failed-hook-installs-are-only-logged), follow-ups).
+- **Open technical points**, not user decisions. The task decides each with evidence and reports it in its pull request; it raises with the user what D9 and §8 do not settle:
+  - What is off when each lookup fails. Without the data handler the configuration cannot load, so the session runs without stats ([§8](PRD.md#8-constraints)). An AvDelta that cannot be applied is logged and skipped, and the service keeps its contribution (D9, extended to G3). For race-change sinks that cannot be registered, see [ST-3](PRD.md#71-stats).
+  - Whether the IDs of `applyAvDeltas()`, which runs often, are checked once at install or at each call.
+- **Verification:**
+  - `unit`: for the logic that moves to the core.
+  - Each failed lookup can be forced in the test build; a failure that cannot be forced is named in the pull request, with the reason.
+  - `in-game` plus `log`, steps in `modules/stats/tests/ingame/G6b.md`: for each forced failure, its log line, no message box, no crash, its feature off for the session and the rest working; and a normal install.
+- **Depends on:** G6a.
+
 #### G7 END damage redirection
 
 - **Goal:** redirect the END share of incoming damage into Stamina or Magicka per the C5 split.
@@ -1228,7 +1249,7 @@ Not covered:
   - fall damage (`setpos z` +1000) and console `damageav` are not split;
   - at a difficulty other than Adept, the logged damage is after the difficulty multiplier and the split follows it;
   - manual checks, run by the user by hand, since the bridge could not bring them about in S4: a frostbite spider's bite, a weapon poison applied by an NPC and a poison trap are not redirected; drowning is not redirected; a split hit that kills the player kills as usual; an arrow hit is split as physical.
-- **Depends on:** G3, G1, [G6a](#g6a-failed-hook-installs-are-only-logged). S4 is done ([S4 result](#s4-result)). The share depends on OQ-6.
+- **Depends on:** G3, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). S4 is done ([S4 result](#s4-result)). The share depends on OQ-6.
 
 #### G7a END fall damage mitigation
 
@@ -1236,7 +1257,7 @@ Not covered:
 - **Covers:** ST-11 (fall damage mitigation).
 - **Interfaces:** the hook S10 finds. The candidate from the [S4 result](#s4-result) is the call of `DoDamage` at 37998+0xC7, where fall damage arrives with no attacker: the replacement scales the damage by the actor's `fallDamageMitigation` (C5b) and calls the original target. Fall damage is not redirected (ST-11, G7), so G7 leaves it alone; G7a changes only its amount. It finds its site by a scan, logs it and stays off for the session if the site is not found ([D9](#decisions-taken)), and follows G1's thread rule for values needed at once (assumption 15; S4 saw fall damage on a worker thread).
 - **Verification:** `in-game` plus `log`: a fall from `setpos z` +1000 logs the damage before and after the mitigation, and Health drops by the mitigated amount (S4: 118.967 unmitigated at Adept); with END at its default base the damage is unchanged; with skyrim-acrobatics-ng loaded, the result S10 records holds. Manual check, run by the user by hand: a real jump from a height.
-- **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged). The curve and the value's unit depend on OQ-11.
+- **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). The curve and the value's unit depend on OQ-11.
 
 #### G7b END breath duration
 
@@ -1244,7 +1265,7 @@ Not covered:
 - **Covers:** ST-11 (breath duration).
 - **Interfaces:** the hook or value S10 finds for the time under water; drowning damage (37348) is not redirected (G7). It reads `breathDuration` (C5b), finds its site the way S10 describes, logs it and stays off for the session if it is not found ([D9](#decisions-taken)), and follows G1's thread rule (assumption 15).
 - **Verification:** `in-game` plus `log`: under water, the time until the first drowning damage changes with END as the curve says and is the vanilla time at the default base; it resets on surfacing. Manual check, run by the user by hand if the bridge cannot dive: swimming under water until drowning starts, with a low and a high END.
-- **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged). The curve and the value's unit depend on OQ-11.
+- **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). The curve and the value's unit depend on OQ-11.
 
 #### G8 DEX crit chance
 
@@ -1266,7 +1287,7 @@ Not covered:
   - `in-game` plus `log`, steps from the S5 run: NPC-versus-NPC hits (bandits and hagravens) roll the DEX chance after the perks; a Firebolt cast at the player rolls once per effect, and a crit scales its magnitude by the multiplier; a fire hazard does not roll.
   - `unit` or `log`: a shift returning NaN or infinity does not reach the game and is logged.
   - Manual checks, run by the user by hand, since the bridge could not do them in S5: the player's own hits on an NPC crit at the logged rate; with Bladesman (or another crit perk) added through `player.addperk`, the chance is the perk's value plus the DEX chance; a held concentration spell (Flames) cast by the player rolls once per cast; an Absorb Health spell cast at the player is logged with whether it rolled; a weapon enchantment, a weapon poison and a trap never roll; a weapon whose CRDT % Mult is 0, if the test install has one, never crits.
-- **Depends on:** G1, C5b (the spell crit multiplier), [G6a](#g6a-failed-hook-installs-are-only-logged). S5 is done ([S5 result](#s5-result)). The curve and the spell crit multiplier's default depend on OQ-2.
+- **Depends on:** G1, C5b (the spell crit multiplier), [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). S5 is done ([S5 result](#s5-result)). The curve and the spell crit multiplier's default depend on OQ-2.
 
 #### G9 Action training hooks
 
@@ -1296,7 +1317,7 @@ These are three tasks with no shared files, all after G1, each **parallel** with
   - G9a: a dagger swing gives STR 1.000 per swing (S6a); a Hunting Bow gives STR 3.147 once per draw; the Staff of Flames gives INT 2.263 per use; hitting a forge or a wall gives no DEX; a concentration staff held on one NPC gives one hit's DEX per use; fighting ticks once per second in combat. Manual checks, run by the user by hand: a crossbow load, an unarmed hit with and without gloves, a hit on an NPC with a weapon and an arrow, a player spell cast by key, and one hit on two NPCs with one swing (two hits, once each).
   - G9b: a hagraven's spells train by the summed damage, not per tick; a disease gives its XP when it leaves; overencumbered walking trains per second while moving and not while standing or after `coc`. Manual checks, run by the user by hand: sprinting trains only while it uses Stamina; a resisted poison (a frostbite spider, with some `PoisonResist`) trains, and an unresisted one does not.
   - G9c: all checks are manual, run by the user by hand, since the bridge cannot target NPCs: buying and selling for 100 septims gives CHA 1 and 1000 septims about 3; a successful persuasion and intimidation train CHA by target; a dialogue line with an NPC trains once per interaction, and combat barks do not.
-- **Depends on:** C7a, G1; G9a to G9c also on [G6a](#g6a-failed-hook-installs-are-only-logged), G9d not. S6a is done ([S6a result](#s6a-result)). XP amounts depend on OQ-7; G9a's unarmed STR XP by glove weight depends on OQ-9 and its fighting PER XP on OQ-10.
+- **Depends on:** C7a, G1; G9a to G9c also on [G6a](#g6a-failed-hook-installs-are-only-logged) and [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged), G9d not. S6a is done ([S6a result](#s6a-result)). XP amounts depend on OQ-7; G9a's unarmed STR XP by glove weight depends on OQ-9 and its fighting PER XP on OQ-10.
 
 #### G10 Action checks
 
@@ -1319,7 +1340,7 @@ Three tasks, all after C7a, each **parallel**. Each hook calls `StatsService::ch
   - `in-game`: raising DEX widens the sweet spot; a novice skill level with a high stat still fails master-level checks.
   - G10b, through the bridge as in S6b: near a merchant while sneaking, the logged detection level changes with DEX and Sneak as the check says, and the log shows no call with the player as detector.
   - Manual checks, run by the user by hand, since the bridge cannot target locks, containers or NPCs: lockpicking (sweet spot, partial pick, a broken pick) on locks of two levels; pickpocket chance in the item card and the attempt; barter prices in the menu and the gold of a real sale and purchase; a persuade and an intimidate option in dialogue, each with a stat high enough and too low, and that activating the NPC alone changes nothing visible.
-- **Depends on:** C7a, G1, [G6a](#g6a-failed-hook-installs-are-only-logged). S6b is done ([S6b result](#s6b-result)). Weights and mappings depend on OQ-5.
+- **Depends on:** C7a, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). S6b is done ([S6b result](#s6b-result)). Weights and mappings depend on OQ-5.
 
 #### G11 PER sneak reveal
 
@@ -1474,6 +1495,7 @@ Three tasks, all after C7a, each **parallel**. Each hook calls `StatsService::ch
   - The stat box amendments of PR #31: C9a only adds files and runs at any time. C3a runs in parallel with C8, C7a and C9a. C9b follows C3a, C9a and the merge of C8 (`stat_value.h`), and runs in parallel with C7a. C3b (PR #33) runs at any time. C9c follows C9b and C3b. C9d (S2) runs at any time once PR #41 is merged. U1 needs C9c and C9d, A1 needs C9b.
   - The compatibility warning (PR #43): C3c runs at any time; C10 follows C3c. Both must merge before K1, which also needs U1.
   - [G6a](#g6a-failed-hook-installs-are-only-logged) comes next, before G7 (user decision, 2026-12-25). G7, G7a, G7b, G8, G9a to G9c and G10a to G10c install hooks or event sinks that look up Address Library IDs or write to the game's code, so they use G6a's helpers and follow it, in parallel with each other once the rest of their dependencies are done. G9d installs nothing and does not wait for G6a. This order is a planning choice, not a user decision.
+  - [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged) follows G6a, whose helpers it uses; that is a planning choice. That it comes before G7 is the user's decision (2026-12-25). That G7a, G7b, G8, G9a to G9c and G10a to G10c wait for G6b too is a planning choice: they add lookups of the same kind (event sources, forms, actor values through G3's AvDeltas), which should use what G6b adds. G9d does not wait for it.
 
 ## Risks
 
