@@ -24,7 +24,7 @@ Goals:
 
 The module is done when:
 
-1. **Experience parity:** level-ups from vanilla leveling and from Experience both grant free stat points, and the +10 Health/Magicka/Stamina reward is never granted.
+1. **Experience parity:** except while level-ups stay vanilla ([§8](#8-constraints)), level-ups from vanilla leveling and from Experience both grant free stat points, and the +10 Health/Magicka/Stamina reward is never granted.
 2. **API consumer test:** a small test plugin registers a stat, a skill mapping and an action, adds XP, reads a check value and receives the "point gained" event.
 3. **Save/load stability:** stats, XP and registered stats survive save/load, with no crashes or Papyrus stack dumps over a long play session.
 4. **Formula checks:** XP costs, carry-over, advancing, ascending, effective stats, effects, check values and the merging of configuration files match the formulas in this document in unit tests that run outside the game.
@@ -202,7 +202,7 @@ What stats do in skill activities (sneak, pickpocket, lockpicking, speech, intim
 
 Default stat groups, named after the guardian stones: Warrior (STR, CON, END), Mage (INT, WIS), Thief (DEX, PER), Other (CHA). A registered stat that names no group belongs to its namespace's group (ST-21).
 
-Once the JSON files exist, they hold the values and this section only describes them. Names of stats, skills and actions added by other mods are namespaced (`<Mod>:<Name>`). A Custom Skills Framework skill is named `<file>:<skill ID>`, with `<file>` the name of its CSF config file without the extension, which is unique per mod: `skyrimacrobatics:acrobatics`. A CSF skill without such a name trains no stats, and its level-ups are logged as warnings. This holds in v1 for the skills of the legacy configs that CSF also reads from `Data/NetScriptFramework/Plugins`, and for a skill ID that two CSF configs define: CSF keeps the one it reads first, and the module does not guess CSF's read order.
+Once the JSON files exist, they hold the values and this section only describes them. Names of stats, skills and actions added by other mods are namespaced (`<Mod>:<Name>`). A Custom Skills Framework skill is named `<file>:<skill ID>`, with `<file>` the name of its CSF config file without the extension, which is unique per mod: `skyrimacrobatics:acrobatics`. A CSF skill without such a name trains no stats, and its level-ups are logged as warnings. This holds in v1 for the skills of the legacy configs that CSF also reads from `Data/NetScriptFramework/Plugins`, and for a skill ID that two CSF configs define: CSF keeps the one it reads first, and the module does not guess CSF's read order. A CSF skill without a name still gets the learning bonus (ST-12), but cannot have XP modifiers of its own (ST-17).
 
 ### 7.9 Compatibility
 
@@ -234,8 +234,8 @@ Status levels and domain ownership are defined in the [overview](../PRD.md#5-com
 - SKSE C++ plugin for stats, XP, effects, the stat box and the API; a compiled Papyrus script for the Papyrus API. No ESP.
 - Stats, XP, accumulated and active points, modifiers, base adjustments, `r`, multipliers, pool contributions, the default base last applied to each stat, unspent free points and registered stats are stored per save in the SKSE co-save and survive save/load.
 - In a session where the module runs without its stats, because its configuration cannot be loaded or because an incompatible mod disables it (ST-28), the stats the save holds are kept unread and written back unchanged, so they come back once the configuration is fixed or the mod is removed.
-- Level-ups stay vanilla in a session where the module runs without its stats, and in one where its stats run but the level-up hook cannot be installed (its site is not found, or the install fails): the vanilla level-up menu shows and grants its +10 to Health, Magicka or Stamina, no free stat points are granted, and level-ups don't advance stats. A level-up hook that cannot be installed is only logged, with no message box; training and stat effects keep working in that session.
-- A newer save takes precedence: stats saved by a newer version of the module are kept unread and written back unchanged, and this session's stats are not saved over them.
+- Level-ups stay vanilla in a session where the module runs without its stats, and in one where its stats run but the level-up hook cannot be installed (its site is not found, or the install fails): the module leaves the game's level-up as it is, so the vanilla level-up menu and its +10 to Health, Magicka or Stamina apply unless another mod changes them. The module grants no free stat points, and level-ups don't advance stats. A level-up hook that cannot be installed is only logged, with no message box; training and stat effects keep working in that session.
+- A newer save takes precedence: stats saved by a newer version of the module are kept unread and written back unchanged, and this session's stats are not saved over them. This session's learning bonus (ST-12) still applies, and the game saves the skill XP it adds as usual.
 
 ## 9. Risks
 
