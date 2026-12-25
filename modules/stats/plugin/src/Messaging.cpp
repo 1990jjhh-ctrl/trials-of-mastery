@@ -52,7 +52,7 @@ void onDataLoaded()
 	const AddressLookup ids;
 	registerLevelUpDiagnostics(ids);
 	installLevelUpHandling(ids);
-	registerSkillIncreaseSink();
+	registerSkillIncreaseSink(ids);
 	installSkillXpHooks();
 	installCsfSkillHooks();
 	testRegisterCsfCommands();

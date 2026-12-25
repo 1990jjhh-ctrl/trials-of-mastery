@@ -8,6 +8,8 @@
 
 namespace tom::stats
 {
+class AddressLookup;
+
 // Skill level-up training (ST-14, ST-16, ST-17; Stats plan, G4): each level a
 // skill reaches gives the player's stats XP equal to the level, split by the
 // skills table. The vanilla skills' sink is here, the Custom Skills Framework
@@ -30,6 +32,8 @@ void trainSkillLevels(std::string_view cause, const std::string& skill, const st
 // Registers the sink of the vanilla skills' SkillIncrease::Event, which the
 // game sends once per level, also above 100 (Stats plan, S7 result). The
 // level reached is the skill's base actor value: the level the event leaves
-// in PlayerSkills did not change in the S7 run. Call once, at kDataLoaded.
-void registerSkillIncreaseSink();
+// in PlayerSkills did not change in the S7 run. If the event cannot be
+// reached, that is only logged, and vanilla skills train no stats this session
+// (D9). Call once, at kDataLoaded.
+void registerSkillIncreaseSink(const AddressLookup& ids);
 }
