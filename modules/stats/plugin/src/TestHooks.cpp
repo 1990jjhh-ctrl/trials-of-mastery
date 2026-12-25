@@ -11,7 +11,9 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
@@ -21,6 +23,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -42,6 +45,9 @@ const std::filesystem::path kTestNewerFile{ "Data/SKSE/Plugins/trials-of-mastery
 // While this file exists, closing a menu runs its CSF commands once for each
 // change of the file.
 const std::filesystem::path kTestCsfFile{ "Data/SKSE/Plugins/trials-of-mastery-stats-test-csf.txt" };
+
+// The failed hook installs to force, read once at plugin load (TestHooks.h).
+const std::filesystem::path kTestFailFile{ "Data/SKSE/Plugins/trials-of-mastery-stats-test-fail.txt" };
 
 // The key of the test's base adjustment and modifier, as another module's
 // key would be.
@@ -273,6 +279,94 @@ private:
 
 CsfCommands g_csfCommands;
 
+// What kTestFailFile asks for.
+struct Failures
+{
+	std::optional<std::string>         library;
+	std::set<std::uint64_t>            ids;
+	std::map<std::string, std::string> trampolines;  // by module: none, far or a size
+	// Calls by an ID, or 0 for CustomSkills.dll, and an offset.
+	std::set<std::pair<std::uint64_t, std::uintptr_t>> writes;
+	bool                                               skillIds = false;
+};
+
+// The whole text as a number in the base, or nullopt.
+template <class Number>
+std::optional<Number> numberIn(std::string_view text, int base)
+{
+	Number     value{};
+	const auto end = text.data() + text.size();
+	const auto read = std::from_chars(text.data(), end, value, base);
+	if (read.ec != std::errc{} || read.ptr != end) {
+		return std::nullopt;
+	}
+	return value;
+}
+
+// Adds what one line asks for; false if it is not one of the lines.
+bool addFailure(Failures& failures, const std::string& line)
+{
+	std::istringstream words(line);
+	std::string        kind;
+	std::string        first;
+	std::string        second;
+	words >> kind >> first >> second;
+	if (kind == "library" && !first.empty()) {
+		failures.library = first;
+		return true;
+	}
+	if (kind == "skill-id") {
+		failures.skillIds = true;
+		return true;
+	}
+	if (kind == "trampoline" && (second == "none" || second == "far" || numberIn<std::size_t>(second, 10))) {
+		failures.trampolines[first] = second;
+		return true;
+	}
+	const auto id = first == "csf" ? std::optional<std::uint64_t>{ 0 } : numberIn<std::uint64_t>(first, 10);
+	const auto offset = numberIn<std::uintptr_t>(second, 16);
+	if (kind == "write" && id && offset) {
+		failures.writes.emplace(*id, *offset);
+		return true;
+	}
+	if (kind == "id" && id && *id != 0) {
+		failures.ids.insert(*id);
+		return true;
+	}
+	return false;
+}
+
+Failures readFailures()
+{
+	std::ifstream file(kTestFailFile);
+	Failures      failures;
+	for (std::string line; std::getline(file, line);) {
+		if (addFailure(failures, line)) {
+			SKSE::log::warn("Test: forces a failure: {}", line);
+		} else {
+			SKSE::log::error("Test: \"{}\" in {} is no failure to force (TestHooks.h); skipped", line,
+				kTestFailFile.string());
+		}
+	}
+	return failures;
+}
+
+const Failures& failures()
+{
+	static const Failures instance = readFailures();
+	return instance;
+}
+
+// The address of a call to fail, or 0 without CustomSkills.dll.
+std::uintptr_t callAddress(std::uint64_t id, std::uintptr_t offset)
+{
+	if (id != 0) {
+		return REL::ID{ id }.address() + offset;
+	}
+	const auto csf = reinterpret_cast<std::uintptr_t>(REX::W32::GetModuleHandleW(L"CustomSkills.dll"));
+	return csf != 0 ? csf + offset : 0;
+}
+
 std::string keyed(const std::map<std::string, std::int32_t>& amounts)
 {
 	std::string text;
@@ -313,6 +407,7 @@ std::vector<std::string> describePlayer(const StatsService& service)
 void testLogBuild()
 {
 	SKSE::log::warn("Test build: the hooks of the in-game checks are on (TOM_STATS_TEST_HOOKS); not for a release");
+	(void)failures();
 }
 
 void testLogPlayer(std::string_view when)
@@ -381,5 +476,46 @@ void testRegisterCsfCommands()
 {
 	RE::UI::GetSingleton()->AddEventSink<RE::MenuOpenCloseEvent>(&g_csfCommands);
 	SKSE::log::info("Test: closing a menu runs the CSF commands of {} once it changed", kTestCsfFile.string());
+}
+
+std::filesystem::path testAddressLibrary(const std::filesystem::path& real)
+{
+	const auto& library = failures().library;
+	return library ? std::filesystem::path{ *library } : real;
+}
+
+bool testMissesId(std::uint64_t id)
+{
+	return failures().ids.contains(id);
+}
+
+std::optional<TrampolineMemory> testTrampolineMemory(std::string_view module, const TrampolineMemory& asked)
+{
+	const auto forced = failures().trampolines.find(std::string{ module });
+	if (forced == failures().trampolines.end()) {
+		return asked;
+	}
+	if (forced->second == "none") {
+		return std::nullopt;
+	}
+	if (forced->second == "far") {
+		// 64 GB below, or above for a module that lies lower.
+		constexpr std::uintptr_t kFar = std::uintptr_t{ 1 } << 36;
+		return TrampolineMemory{ .moduleEnd = asked.moduleEnd > 2 * kFar ? asked.moduleEnd - kFar : asked.moduleEnd + kFar,
+			.size = asked.size };
+	}
+	return TrampolineMemory{ .moduleEnd = asked.moduleEnd,
+		.size = numberIn<std::size_t>(forced->second, 10).value_or(asked.size) };
+}
+
+bool testFailsWrite(std::uintptr_t call)
+{
+	return std::ranges::any_of(failures().writes,
+		[call](const auto& write) { return callAddress(write.first, write.second) == call; });
+}
+
+bool testHidesSkillIds()
+{
+	return failures().skillIds;
 }
 }

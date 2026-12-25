@@ -1,5 +1,7 @@
 #include "HookSites.h"
 
+#include "TestHooks.h"
+
 #include "tom/stats/core/code_scan.h"
 
 #include <algorithm>
@@ -63,7 +65,7 @@ void* allocateNear(std::uintptr_t address, std::size_t size)
 std::optional<std::uintptr_t> AddressLookup::find(REL::ID id) const
 {
 	const auto found = std::ranges::find(ids_.begin(), ids_.end(), id.id(), &REL::Offset2ID::value_type::id);
-	if (found == ids_.end() || found->offset == 0) {
+	if (found == ids_.end() || found->offset == 0 || testMissesId(id.id())) {
 		return std::nullopt;
 	}
 	return REL::Module::get().base() + static_cast<std::uintptr_t>(found->offset);
@@ -98,11 +100,12 @@ std::span<const std::uint8_t> codeAt(std::uintptr_t begin, std::size_t length)
 std::expected<std::uintptr_t, std::string> createTrampoline(SKSE::Trampoline& trampoline, std::string_view module,
 	std::uintptr_t moduleEnd, std::size_t size)
 {
-	void* const memory = allocateNear(moduleEnd, size);
+	const auto  asked = testTrampolineMemory(module, { .moduleEnd = moduleEnd, .size = size });
+	void* const memory = asked ? allocateNear(asked->moduleEnd, asked->size) : nullptr;
 	if (memory == nullptr) {
 		return std::unexpected(std::format("no memory for a trampoline within reach of {}", module));
 	}
-	trampoline.set_trampoline(memory, size);
+	trampoline.set_trampoline(memory, asked->size);
 	return reinterpret_cast<std::uintptr_t>(memory);
 }
 
@@ -126,14 +129,18 @@ std::expected<void, std::string> checkTrampoline(SKSE::Trampoline& trampoline, s
 
 bool writeNearCall(SKSE::Trampoline& trampoline, std::uintptr_t call, std::uintptr_t target)
 {
-	trampoline.write_call<kNearCallLength>(call, target);
+	if (!testFailsWrite(call)) {
+		trampoline.write_call<kNearCallLength>(call, target);
+	}
 	const auto jump = nearCallTarget(codeAt(call, kNearCallLength), call);
 	return jump && absoluteJumpTarget(codeAt(*jump, kAbsoluteJumpLength)) == target;
 }
 
 bool writeIndirectCall(SKSE::Trampoline& trampoline, std::uintptr_t call, std::uintptr_t target)
 {
-	trampoline.write_call<kIndirectCallLength>(call, target);
+	if (!testFailsWrite(call)) {
+		trampoline.write_call<kIndirectCallLength>(call, target);
+	}
 	const auto slot = indirectCallSlot(codeAt(call, kIndirectCallLength), call);
 	if (!slot) {
 		return false;

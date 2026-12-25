@@ -353,7 +353,7 @@ bool createCsfTrampoline(const ModuleImage& image)
 		SKSE::log::error("CSF: {}", memory.error());
 		return false;
 	}
-	SKSE::log::info("CSF: trampoline at {:#x}, {:#x} bytes", *memory, kCsfTrampolineSize);
+	SKSE::log::info("CSF: trampoline at {:#x}, {:#x} bytes", *memory, g_csfTrampoline.capacity());
 	return true;
 }
 
@@ -373,7 +373,7 @@ T readAt(const CsfSkill* skill, std::size_t offset)
 // capacity do not fit that layout.
 std::optional<std::string> skillId(const CsfSkill* skill)
 {
-	if (skill == nullptr) {
+	if (skill == nullptr || testHidesSkillIds()) {
 		return std::nullopt;
 	}
 	const auto size = readAt<std::size_t>(skill, kSkillIdOffset + kStringSizeOffset);
