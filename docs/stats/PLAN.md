@@ -779,6 +779,8 @@ How vanilla computes skill XP (disassembly of `SkyrimSE.exe` 1.7.104; Address Li
   4. writes `advanceSkill` (player+0xAF8 on 1.7.104, read from the code);
   5. `BGSEntryPoint::HandleEntryPoint` (23526) with entry point 0x16, Mod Skill Use, on the address of the XP (call at +0x158);
   6. adds the XP and runs the level loop.
+
+  Step 5 runs once per call of 41561, before the level loop of step 6 (found later, in the disassembly of 1.7.104 made for G6). That is why G6 takes the use's mark at that call: a whole level granted later in the same use, through 41562 as a new call of 41561, gets no factor.
 - A whole level granted at once (skill books, trainers, `incpcs`) goes through `PlayerSkills::IncrementSkill` (41562), which calls 41561 at +0x98 with "is a use" cleared. XP is then what is missing to the next level, and step 5 still runs.
 - The vanilla skill XP bonuses are Mod Skill Use (0x16) Multiply perks, so all of them act inside that one `HandleEntryPoint` call, and several of them multiply:
   - Guardian Stones, ×1.2 for their skills: Warrior (spell 000E5F4C, perk 000E5F4A), Mage (000E5F47, 000E5F49), Thief (000E5F45, 000E5F46); Lover (000E5F5A, 000E5F57), ×1.15 for all skills;
