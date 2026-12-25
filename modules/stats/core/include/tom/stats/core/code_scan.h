@@ -1,11 +1,13 @@
 #pragma once
 
 // Finding the machine code a hook patches, in bytes that are only read
-// (Stats plan, G4 and G6).
+// (Stats plan, G4 to G6),
+// and reading back what a hook wrote (G6a).
 
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -15,6 +17,12 @@ namespace tom::stats
 
 // The length of a call instruction with a 32-bit displacement (E8 rel32).
 inline constexpr std::size_t kNearCallLength = 5;
+// The length of a call through a pointer with a 32-bit displacement
+// (FF 15 rel32).
+inline constexpr std::size_t kIndirectCallLength = 6;
+// The length of a jump to the address in the 8 bytes after it
+// (FF 25 00000000 addr64), as SKSE::Trampoline writes it for a near call.
+inline constexpr std::size_t kAbsoluteJumpLength = 14;
 
 // Whether a 32-bit displacement counted from `from`, the address after the
 // instruction that holds it, reaches `to`.
@@ -38,5 +46,20 @@ struct CodeCall
 // or no whole near call follows it.
 [[nodiscard]] std::expected<CodeCall, std::string> findCallAfter(std::span<const std::uint8_t> code,
 	std::uintptr_t address, std::span<const std::uint8_t> prefix);
+
+// The target of the near call that code, loaded at `address`, starts with.
+[[nodiscard]] std::optional<std::uintptr_t> nearCallTarget(std::span<const std::uint8_t> code, std::uintptr_t address);
+
+// The address of the pointer that the indirect call at the start of code,
+// which is loaded at `address`, goes through.
+[[nodiscard]] std::optional<std::uintptr_t> indirectCallSlot(std::span<const std::uint8_t> code, std::uintptr_t address);
+
+// The target of the absolute jump that code starts with.
+[[nodiscard]] std::optional<std::uintptr_t> absoluteJumpTarget(std::span<const std::uint8_t> code);
+
+// The offset of every near call in code, which is loaded at `address`, that
+// goes to target, in ascending order.
+[[nodiscard]] std::vector<std::size_t> findCallsTo(std::span<const std::uint8_t> code, std::uintptr_t address,
+	std::uintptr_t target);
 
 }
