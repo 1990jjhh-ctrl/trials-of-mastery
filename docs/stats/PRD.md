@@ -235,7 +235,7 @@ Status levels and domain ownership are defined in the [overview](../PRD.md#5-com
 - Stats, XP, accumulated and active points, modifiers, base adjustments, `r`, multipliers, pool contributions, the default base last applied to each stat, unspent free points and registered stats are stored per save in the SKSE co-save and survive save/load.
 - In a session where the module runs without its stats, because its configuration cannot be loaded or because an incompatible mod disables it (ST-28), the stats the save holds are kept unread and written back unchanged, so they come back once the configuration is fixed or the mod is removed.
 - Level-ups stay vanilla in a session where the module runs without its stats, and in one where its stats run but the level-up hook cannot be installed (its site is not found, or the install fails): the module leaves the game's level-up as it is, so the vanilla level-up menu and its +10 to Health, Magicka or Stamina apply unless another mod changes them. The module grants no free stat points, and level-ups don't advance stats. A level-up hook that cannot be installed is only logged, with no message box; training and stat effects keep working in that session.
-- A newer save takes precedence: stats saved by a newer version of the module are kept unread and written back unchanged, and this session's stats are not saved over them.
+- A newer save takes precedence: stats saved by a newer version of the module are kept unread and written back unchanged, and this session's stats are not saved over them. This session's learning bonus (ST-12) still applies, and the game saves the skill XP it adds as usual.
 
 ## 9. Risks
 
