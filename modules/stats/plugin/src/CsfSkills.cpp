@@ -74,7 +74,6 @@ constexpr auto kModSkillUse = static_cast<std::uint8_t>(RE::BGSEntryPoint::ENTRY
 // call. Unique in 3.2.0.
 constexpr std::array<std::uint8_t, 7> kPerkEntryCall{ 0xB9, kModSkillUse, 0x00, 0x00, 0x00, 0xFF, 0x15 };
 constexpr std::size_t                 kMoveEcxLength = 5;
-constexpr std::size_t                 kIndirectCallLength = 6;
 // mov rax, [r14 + 0x40], right after the perk entry call: Advance loads the
 // level global from where 3.2.0's Skill holds it.
 constexpr std::array<std::uint8_t, 4> kLoadLevelGlobal{ 0x49, 0x8B, 0x46, 0x40 };
@@ -191,11 +190,6 @@ std::optional<ModuleImage> moduleImage(const wchar_t* name)
 	image.functions = { reinterpret_cast<const RuntimeFunction*>(base + exceptions.virtualAddress),
 		exceptions.size / sizeof(RuntimeFunction) };
 	return image;
-}
-
-std::span<const std::uint8_t> codeAt(std::uintptr_t begin, std::size_t length)
-{
-	return { reinterpret_cast<const std::uint8_t*>(begin), length };
 }
 
 bool contains(std::span<const std::uint8_t> code, std::span<const std::uint8_t> pattern)
@@ -367,68 +361,18 @@ std::optional<CsfSites> findCsfSites(const ModuleImage& image)
 
 // --- The trampoline near CustomSkills.dll ------------------------------------------
 
-// MEM_FREE, MEM_COMMIT, MEM_RESERVE and PAGE_EXECUTE_READWRITE, whose names
-// windows.h takes as macros.
-constexpr std::uint32_t kMemFree = 0x10000;
-constexpr std::uint32_t kMemCommit = 0x1000;
-constexpr std::uint32_t kMemReserve = 0x2000;
-constexpr std::uint32_t kPageExecuteReadWrite = 0x40;
-
-// Commits `size` bytes at the first address from `at` on, rounded up to
-// `granularity`, if the region holds them and the address is at most `last`.
-void* allocateIn(const REX::W32::MEMORY_BASIC_INFORMATION& region, std::uintptr_t at, std::size_t size,
-	std::uintptr_t last, std::uintptr_t granularity)
-{
-	const auto regionBase = reinterpret_cast<std::uintptr_t>(region.baseAddress);
-	const auto regionEnd = regionBase + region.regionSize;
-	const auto candidate = ((std::max)(regionBase, at) + granularity - 1) / granularity * granularity;
-	if (region.state != kMemFree || candidate + size > regionEnd || candidate > last) {
-		return nullptr;
-	}
-	return REX::W32::VirtualAlloc(reinterpret_cast<void*>(candidate), size, kMemCommit | kMemReserve,
-		kPageExecuteReadWrite);
-}
-
-// Free memory of `size` bytes within 2 GB above or below `address`, or
-// nullptr. SKSE::Trampoline::create() does the same search, but shows a
-// message box and ends the game when it fails, which D9 rules out.
-void* allocateNear(std::uintptr_t address, std::size_t size)
-{
-	constexpr std::uintptr_t kRange = std::uintptr_t{ 1 } << 31;
-	REX::W32::SYSTEM_INFO    system{};
-	REX::W32::GetSystemInfo(&system);
-	const std::uintptr_t granularity = system.allocationGranularity;
-	std::uintptr_t       at = address > kRange ? address - kRange : 0;
-	const std::uintptr_t last = address + kRange - size;
-	while (at < last) {
-		REX::W32::MEMORY_BASIC_INFORMATION region{};
-		if (REX::W32::VirtualQuery(reinterpret_cast<const void*>(at), &region, sizeof(region)) == 0) {
-			return nullptr;
-		}
-		if (void* memory = allocateIn(region, at, size, last, granularity)) {
-			return memory;
-		}
-		at = reinterpret_cast<std::uintptr_t>(region.baseAddress) + region.regionSize;
-	}
-	return nullptr;
-}
-
-// Never released: the hooks jump through it until the game ends.
 SKSE::Trampoline g_csfTrampoline{ "CSF" };
 std::uintptr_t   g_csfTrampolineBase = 0;
 
 bool createCsfTrampoline(const ModuleImage& image)
 {
-	// Near the end of the DLL, as SKSE does for the game.
-	void* memory = allocateNear(image.base + image.size, kCsfTrampolineSize);
-	if (memory == nullptr) {
-		SKSE::log::error("CSF: no memory for a trampoline within reach of CustomSkills.dll");
+	const auto memory = createTrampoline(g_csfTrampoline, "CustomSkills.dll", image.base + image.size, kCsfTrampolineSize);
+	if (!memory) {
+		SKSE::log::error("CSF: {}", memory.error());
 		return false;
 	}
-	g_csfTrampoline.set_trampoline(memory, kCsfTrampolineSize);
-	g_csfTrampolineBase = reinterpret_cast<std::uintptr_t>(memory);
-	SKSE::log::info("CSF: trampoline at {:#x}, {:#x} bytes", reinterpret_cast<std::uintptr_t>(memory),
-		kCsfTrampolineSize);
+	g_csfTrampolineBase = *memory;
+	SKSE::log::info("CSF: trampoline at {:#x}, {:#x} bytes", *memory, kCsfTrampolineSize);
 	return true;
 }
 
