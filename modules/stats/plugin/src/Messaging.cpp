@@ -11,6 +11,7 @@
 #include "TestHooks.h"
 
 #include <cstdint>
+#include <exception>
 #include <string_view>
 
 namespace tom::stats
@@ -45,16 +46,29 @@ std::string_view messageName(std::uint32_t type)
 	}
 }
 
+// Installs one feature's hooks or sinks. Nothing may escape into the game,
+// which would end it, such as a file name that CSF's configs folder holds and
+// that has no UTF-8 form. A set of hooks interrupted so stays off (HookSites.h).
+void install(std::string_view feature, void (*installer)(const AddressLookup&), const AddressLookup& ids)
+{
+	try {
+		installer(ids);
+	} catch (const std::exception& error) {
+		SKSE::log::error("{}: the install failed: {}; what is not installed yet is off this session", feature,
+			error.what());
+	}
+}
+
 void onDataLoaded()
 {
 	loadConfigurationAndService();
 	registerRaceChangeSinks();
 	const AddressLookup ids;
-	registerLevelUpDiagnostics(ids);
-	installLevelUpHandling(ids);
-	registerSkillIncreaseSink(ids);
-	installSkillXpHooks(ids);
-	installCsfSkillHooks(ids);
+	install("Level-up diagnostics", registerLevelUpDiagnostics, ids);
+	install("Level-up hook", installLevelUpHandling, ids);
+	install("Skill training", registerSkillIncreaseSink, ids);
+	install("Skill XP", installSkillXpHooks, ids);
+	install("CSF", installCsfSkillHooks, ids);
 	testRegisterCsfCommands();
 }
 
