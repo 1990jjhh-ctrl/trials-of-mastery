@@ -3,6 +3,7 @@
 #include "ActorLifecycle.h"
 #include "CsfSkills.h"
 #include "GameConfig.h"
+#include "HookSites.h"
 #include "LevelUpHook.h"
 #include "LevelUps.h"
 #include "SkillTraining.h"
@@ -48,8 +49,9 @@ void onDataLoaded()
 {
 	loadConfigurationAndService();
 	registerRaceChangeSinks();
-	registerLevelUpDiagnostics();
-	installLevelUpHandling();
+	const AddressLookup ids;
+	registerLevelUpDiagnostics(ids);
+	installLevelUpHandling(ids);
 	registerSkillIncreaseSink();
 	installSkillXpHooks();
 	installCsfSkillHooks();

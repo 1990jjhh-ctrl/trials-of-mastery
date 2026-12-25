@@ -4,6 +4,8 @@
 
 namespace tom::stats
 {
+class AddressLookup;
+
 // The player's level-ups (ST-6, ST-18, ST-19, ST-20, ST-23; Stats plan, G5).
 // A level-up counts only where the skills menu would open the vanilla LevelUp
 // menu, which the hook of LevelUpHook.h replaces: the level and the perk point
@@ -16,10 +18,10 @@ namespace tom::stats
 // Installs the LevelUp menu hook when a stats service exists. Without one
 // (the configuration could not be loaded), the game is left as it is
 // (Service.h): the vanilla LevelUp menu and its reward stay for the session
-// and level-ups grant no free points. A hook site that is not found has the
-// same result and is only logged (D9). Call once, at kDataLoaded, after the
-// service is built.
-void installLevelUpHandling();
+// and level-ups grant no free points and advance nothing. A hook that cannot
+// be installed has the same result and is only logged (D9, docs/stats/PRD.md
+// section 8). Call once, at kDataLoaded, after the service is built.
+void installLevelUpHandling(const AddressLookup& ids);
 
 // One real level-up of the player to `level`, called by the LevelUp menu
 // hook alone, after the game finished it. `anotherPending` says whether the

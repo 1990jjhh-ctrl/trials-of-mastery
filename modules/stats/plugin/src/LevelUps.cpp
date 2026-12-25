@@ -1,5 +1,6 @@
 #include "LevelUps.h"
 
+#include "HookSites.h"
 #include "LevelUpHook.h"
 #include "Serialization.h"
 #include "Service.h"
@@ -8,6 +9,7 @@
 #include "tom/stats/core/level_up_batch.h"
 #include "tom/stats/core/stats_service.h"
 
+#include <array>
 #include <format>
 #include <mutex>
 #include <optional>
@@ -103,25 +105,38 @@ public:
 };
 
 SkillsMenuClose g_skillsMenuClose;
+
+// The game's UI for the sink above, or nullptr and a log line. Asked before
+// the hook is written, so the hook never runs without the sink.
+RE::UI* findUi(const AddressLookup& ids)
+{
+	const auto  known = ids.requireWithSink(std::array{ library_ids::kUiGetSingleton });
+	auto* const ui = known ? RE::UI::GetSingleton() : nullptr;
+	if (ui == nullptr) {
+		SKSE::log::error("Level-up hook: {}", known ? "the game has no UI" : known.error());
+	}
+	return ui;
+}
 }
 
-void installLevelUpHandling()
+void installLevelUpHandling(const AddressLookup& ids)
 {
 	const auto thread = REX::W32::GetCurrentThreadId();
 	if (!withService([](const StatsService& /*service*/) {})) {
 		SKSE::log::warn(
 			"No stats service on thread {}: the vanilla LevelUp menu is not replaced; level-ups keep the vanilla "
-			"reward and grant no free stat points this session",
+			"reward, grant no free stat points and advance no stats this session",
 			thread);
 		return;
 	}
-	if (!installLevelUpHook()) {
+	auto* const ui = findUi(ids);
+	if (ui == nullptr || !installLevelUpHook(ids)) {
 		SKSE::log::error(
-			"The vanilla LevelUp menu is not replaced: level-ups keep the vanilla reward and grant no free stat "
-			"points this session");
+			"The vanilla LevelUp menu is not replaced: level-ups keep the vanilla reward, grant no free stat points "
+			"and advance no stats this session");
 		return;
 	}
-	RE::UI::GetSingleton()->AddEventSink<RE::MenuOpenCloseEvent>(&g_skillsMenuClose);
+	ui->AddEventSink<RE::MenuOpenCloseEvent>(&g_skillsMenuClose);
 	SKSE::log::info("Level-ups grant free stat points; installed on thread {}", thread);
 }
 
