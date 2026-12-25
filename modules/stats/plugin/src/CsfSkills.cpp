@@ -22,6 +22,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace tom::stats
@@ -422,6 +423,38 @@ struct OpenCall
 
 thread_local SkillAdvanceCalls<OpenCall> t_calls;
 
+// Why the hooked call that is open trains nothing, for the sink; empty when
+// none is open or its levels are followed.
+thread_local std::string_view t_notFollowed;
+
+// Sets t_notFollowed for one call, however Advance returns.
+class NotFollowedScope
+{
+public:
+	explicit NotFollowedScope(std::string_view reason) :
+		outer_(std::exchange(t_notFollowed, reason)) {}
+	NotFollowedScope(const NotFollowedScope&) = delete;
+	NotFollowedScope& operator=(const NotFollowedScope&) = delete;
+	~NotFollowedScope() { t_notFollowed = outer_; }
+
+private:
+	std::string_view outer_;
+};
+
+// Once per session: the cause, another layout of Skill, is the same for every
+// skill. A skill use without an ID gets no learning bonus either: what is
+// read is then no Skill as in 3.2.0.
+void warnNoSkillId()
+{
+	static std::atomic<bool> warned{ false };
+	if (warned.exchange(true)) {
+		return;
+	}
+	SKSE::log::warn(
+		"CSF: the ID of a skill cannot be read where CSF 3.2.0 has it; such a skill gets no learning bonus and no "
+		"skill XP modifiers, and trains no stats (logged once)");
+}
+
 void train(std::string_view cause, const std::string& id, const std::vector<std::int32_t>& levels)
 {
 	if (levels.empty()) {
@@ -463,9 +496,18 @@ public:
 // calls Advance.
 void advanceCall(CsfSkill* skill, float magnitude, RE::TESForm* object, bool isSkillUse, bool hideNotification)
 {
-	const auto id = trainingOn() ? skillId(skill) : std::nullopt;
+	if (!trainingOn()) {
+		callAdvance(skill, magnitude, object, isSkillUse, hideNotification);
+		return;
+	}
+	const auto id = skillId(skill);
 	const auto before = id ? levelOf(skill) : std::nullopt;
 	if (!before) {
+		if (!id) {
+			warnNoSkillId();
+		}
+		const NotFollowedScope scope(id ? "the level of the skill advanced cannot be read" :
+										  "the ID of the skill advanced cannot be read");
 		callAdvance(skill, magnitude, object, isSkillUse, hideNotification);
 		return;
 	}
@@ -513,6 +555,7 @@ void csfPerkEntryCall(std::uint32_t entryPoint, RE::Actor* owner, float* xp, con
 	(*g_handleEntryPoint)(entryPoint, owner, xp);
 	const auto id = skillId(skill);
 	if (!id) {
+		warnNoSkillId();
 		return;
 	}
 	const auto         key = g_keys.find(*id);
@@ -539,6 +582,10 @@ public:
 		const std::string id{ event->skillId };
 		const auto        thread = REX::W32::GetCurrentThreadId();
 		const auto*       call = t_calls.innermost(id);
+		if (call == nullptr && !t_notFollowed.empty()) {
+			SKSE::log::warn("CSF skill increase of {} on thread {}: {}; trains nothing", id, thread, t_notFollowed);
+			return RE::BSEventNotifyControl::kContinue;
+		}
 		if (call == nullptr) {
 			SKSE::log::info("CSF skill increase of {} on thread {} outside a hooked Advance call; trains nothing", id,
 				thread);
