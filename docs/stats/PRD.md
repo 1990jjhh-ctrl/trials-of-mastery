@@ -24,7 +24,7 @@ Goals:
 
 The module is done when:
 
-1. **Experience parity:** level-ups from vanilla leveling and from Experience both grant free stat points, and the +10 Health/Magicka/Stamina reward is never granted.
+1. **Experience parity:** except while level-ups stay vanilla ([§8](#8-constraints)), level-ups from vanilla leveling and from Experience both grant free stat points, and the +10 Health/Magicka/Stamina reward is never granted.
 2. **API consumer test:** a small test plugin registers a stat, a skill mapping and an action, adds XP, reads a check value and receives the "point gained" event.
 3. **Save/load stability:** stats, XP and registered stats survive save/load, with no crashes or Papyrus stack dumps over a long play session.
 4. **Formula checks:** XP costs, carry-over, advancing, ascending, effective stats, effects, check values and the merging of configuration files match the formulas in this document in unit tests that run outside the game.
