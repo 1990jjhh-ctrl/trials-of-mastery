@@ -1147,7 +1147,7 @@ Not covered:
   - no vanilla menu and no "Leveling Up" tutorial, with and without a level-up menu mod.
 - **Depends on:** S1, G2. U1 is needed for the box, but G5 can be checked by log first.
 - **Status:** merged (#66). The in-game steps are in [G5.md](../../modules/stats/tests/ingame/G5.md).
-  - In game: all 8 [runs](../../modules/stats/tests/ingame/G5.md#runs) passed on 16ec0c1, an earlier head of #66. On its final head, d4eeae0, only the advance text of the level-up log line was checked again, for a player with and without stats, with the test DLL; the 8 runs were not repeated. Some expected results in G5.md were corrected after the 8 runs (the tutorial log line, the menu name in the log, and the perk points of run 4).
+  - In game: all 8 [runs](../../modules/stats/tests/ingame/G5.md#runs) passed on 16ec0c1, an earlier head of #66. For its final head, d4eeae0, only the changed advance text of the level-up log line was checked again, for a player with and without stats, with a test DLL that contains the new text; the commit that DLL was built from is not recorded. The 8 runs were not repeated. Some expected results in G5.md were corrected after the 8 runs (the tutorial log line, the menu name in the log, and the perk points of run 4).
   - Still open: all [manual checks](../../modules/stats/tests/ingame/G5.md#manual-checks), that is leveling without Experience (so success criterion 1 is only partly checked), a level-up menu mod, and level-ups from play.
 - **Follow-ups** (from the review of #68): G5 does not meet [PRD §8](PRD.md#8-constraints) and [D9](#decisions-taken) for every failed install. [G6a](#g6a-failed-hook-installs-are-only-logged) fixes this (user decision, 2026-12-25).
 
