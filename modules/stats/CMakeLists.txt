@@ -5,6 +5,7 @@ find_package(SimpleIni CONFIG REQUIRED)
 add_library(tom_stats_core STATIC
     core/src/actor_lifecycle.cpp
     core/src/actor_stats.cpp
+    core/src/address_library.cpp
     core/src/check.cpp
     core/src/code_scan.cpp
     core/src/config/configuration.cpp
@@ -45,6 +46,7 @@ if(TOM_BUILD_TESTS)
     add_executable(tom_stats_core_tests
         tests/unit/actor_lifecycle_test.cpp
         tests/unit/actor_stats_test.cpp
+        tests/unit/address_library_test.cpp
         tests/unit/av_application_test.cpp
         tests/unit/check_test.cpp
         tests/unit/code_scan_test.cpp
