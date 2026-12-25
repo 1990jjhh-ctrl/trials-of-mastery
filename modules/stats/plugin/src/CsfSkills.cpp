@@ -678,10 +678,6 @@ bool holdsSkillInR14(std::uintptr_t advance)
 // as it is, if it cannot be hooked; the Advance call hooks are not touched.
 bool installPerkEntryHook(const ModuleImage& image, std::uintptr_t advance)
 {
-	if (!withService([](const StatsService& /*service*/) {})) {
-		SKSE::log::warn("CSF: there is no stats service for the skill XP");
-		return false;
-	}
 	const auto call = advance + kPerkEntryOffset;
 	if (!holdsSkillInR14(advance)) {
 		SKSE::log::error(
@@ -701,9 +697,7 @@ bool installPerkEntryHook(const ModuleImage& image, std::uintptr_t advance)
 	std::memcpy(stub + kPerkEntryStub.size(), &target, sizeof(target));
 	const auto slot = callSlot(call);
 	g_handleEntryPoint = reinterpret_cast<const HandleEntryPoint*>(slot);
-	g_csfTrampoline.write_call<kIndirectCallLength>(call, reinterpret_cast<std::uintptr_t>(stub));
-	// SKSE's write fails silently when the code cannot be made writable.
-	if (callSlot(call) == slot) {
+	if (!writeIndirectCall(g_csfTrampoline, call, reinterpret_cast<std::uintptr_t>(stub))) {
 		SKSE::log::error("CSF: the perk entry call at RVA {:#x} could not be written", call - image.base);
 		return false;
 	}
@@ -735,6 +729,13 @@ void installCsfSkillHooks(const AddressLookup& ids)
 	SKSE::log::info("CSF: CustomSkills.dll at {:#x}, {:#x} bytes; installing on thread {}", image->base, image->size,
 		thread);
 	const auto advance = installAdvanceCallHooks(*image, ids);
+	if (advance && !withService([](const StatsService& /*service*/) {})) {
+		SKSE::log::warn(
+			"CSF: no stats service on thread {}, so the perk entry call is not hooked; the learning bonus and the "
+			"skill XP modifiers are off for CSF skills this session",
+			thread);
+		return;
+	}
 	if (!advance || !installPerkEntryHook(*image, *advance)) {
 		SKSE::log::error(
 			"CSF: the perk entry call is not hooked; the learning bonus and the skill XP modifiers are off for CSF "
