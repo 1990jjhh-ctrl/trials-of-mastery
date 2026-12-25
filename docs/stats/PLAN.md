@@ -1208,6 +1208,19 @@ Not covered:
   - A way to force each failure above in the test build (`TOM_STATS_TEST_HOOKS`, [TestHooks.h](../../modules/stats/plugin/src/TestHooks.h)); the task chooses how. A failure that cannot be forced is named in the pull request, with the reason.
   - `in-game` plus `log`, steps in `modules/stats/tests/ingame/G6a.md`: for each forced failure, its log line, no message box, no crash, its feature off for the session and the other hooks working; a level-up with G5's hook forced to fail follows [§8](PRD.md#8-constraints), and a skill use with a G6 hook forced to fail gets the game's XP. A normal install logs all hooks as in [G5.md](../../modules/stats/tests/ingame/G5.md#runs), run 1, and [G6.md](../../modules/stats/tests/ingame/G6.md#runs), run 1.
 - **Depends on:** G4, G5, G6.
+- **Status:** merged (#71, 9556fcf). The verifier passed its head, 3bc59b2, with every commit built on its own.
+  - Its open technical points, as answered:
+    - Trampolines: the module allocates its own trampoline memory near `SkyrimSE.exe` and near `CustomSkills.dll`, and no longer uses SKSE's trampoline interface or its branch pool. Free space and reach are checked before each write ([HookSites.h](../../modules/stats/plugin/src/HookSites.h)).
+    - Partial installs: a hook acts only once all its sites are written and read back; until then, each replaced call only calls its original target. Nothing is restored.
+    - The Address Library file is checked at plugin load, before CommonLibSSE-NG first reads it ([AddressLibrary.h](../../modules/stats/plugin/src/AddressLibrary.h), [address_library.h](../../modules/stats/core/include/tom/stats/core/address_library.h)). For a missing or damaged file, see [D9](#decisions-taken).
+    - What can still end the game: the unchecked lookups of G1 to G3 ([G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged)); and in the library itself, the game's heap running out, or a valid Address Library file that cannot be mapped.
+  - In game: all nine runs passed on f9b6581; the head of #71, 3bc59b2, differs from it only in G6a.md ([G6a.md, Observed](../../modules/stats/tests/ingame/G6a.md#observed)). What was not forced in game: [G6a.md, Not forced](../../modules/stats/tests/ingame/G6a.md#not-forced). 1.6.x is untested.
+- **Follow-ups** (from the review of #71, no task of their own). [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged) takes those in the files it changes; the others go to the next task that changes their file:
+  - G6b: `onDataLoaded()` ([Messaging.cpp](../../modules/stats/plugin/src/Messaging.cpp)) builds its `AddressLookup` outside a `try`, and `SKSEPluginLoad` ([main.cpp](../../modules/stats/plugin/src/main.cpp)) is not guarded. This matters only when memory runs out. The same holds for the `AddressLookup` of the CSF interface handler in [CsfSkills.cpp](../../modules/stats/plugin/src/CsfSkills.cpp), which goes to the next task that changes that file.
+  - G6b: `createGameTrampoline()` (main.cpp) does not log the game trampoline's address and size.
+  - G6b: in the test build, a `write <id>` line of the failure file with an ID the Address Library lacks ends the game (`callAddress()` in [TestHooks.cpp](../../modules/stats/plugin/src/TestHooks.cpp)).
+  - Next task that changes CsfSkills.cpp: `csfPerkEntryCall()` has no gate of its own.
+  - Next task that changes [LevelUps.cpp](../../modules/stats/plugin/src/LevelUps.cpp) (U1 opens the stat box there): `installLevelUpHandling()` registers the skills menu's close sink after `installLevelUpHook()`; it should register it before.
 
 #### G6b Unchecked lookups of G1 to G3 are only logged
 
