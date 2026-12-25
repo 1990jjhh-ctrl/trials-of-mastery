@@ -6,6 +6,7 @@ add_library(tom_stats_core STATIC
     core/src/actor_lifecycle.cpp
     core/src/actor_stats.cpp
     core/src/check.cpp
+    core/src/code_scan.cpp
     core/src/config/configuration.cpp
     core/src/config/settings.cpp
     core/src/config/table_reader.cpp
@@ -18,6 +19,7 @@ add_library(tom_stats_core STATIC
     core/src/level_up_batch.cpp
     core/src/persistence.cpp
     core/src/skill_level_ups.cpp
+    core/src/skill_xp.cpp
     core/src/stat_box_format.cpp
     core/src/stat_box_model.cpp
     core/src/stat_box_sections.cpp
@@ -45,6 +47,7 @@ if(TOM_BUILD_TESTS)
         tests/unit/actor_stats_test.cpp
         tests/unit/av_application_test.cpp
         tests/unit/check_test.cpp
+        tests/unit/code_scan_test.cpp
         tests/unit/configuration_test.cpp
         tests/unit/csf_skills_test.cpp
         tests/unit/curve_parse_test.cpp
@@ -57,6 +60,7 @@ if(TOM_BUILD_TESTS)
         tests/unit/persistence_test.cpp
         tests/unit/settings_test.cpp
         tests/unit/skill_level_ups_test.cpp
+        tests/unit/skill_xp_test.cpp
         tests/unit/stat_box_format_test.cpp
         tests/unit/stat_box_model_test.cpp
         tests/unit/stat_box_sections_test.cpp
@@ -88,6 +92,7 @@ if(TOM_BUILD_PLUGIN)
         plugin/src/AvApplier.cpp
         plugin/src/CsfSkills.cpp
         plugin/src/GameConfig.cpp
+        plugin/src/HookSites.cpp
         plugin/src/LevelUpHook.cpp
         plugin/src/LevelUps.cpp
         plugin/src/main.cpp
@@ -95,6 +100,7 @@ if(TOM_BUILD_PLUGIN)
         plugin/src/Serialization.cpp
         plugin/src/Service.cpp
         plugin/src/SkillTraining.cpp
+        plugin/src/SkillXp.cpp
     )
     # A test build for the in-game checks (plugin/src/TestHooks.h): on in the
     # plugin-test preset only, never for a release.

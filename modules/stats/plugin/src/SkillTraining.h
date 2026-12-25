@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,6 +12,12 @@ namespace tom::stats
 // skill reaches gives the player's stats XP equal to the level, split by the
 // skills table. The vanilla skills' sink is here, the Custom Skills Framework
 // skills' one in CsfSkills.h.
+
+// The vanilla skill's name in the skills table (ST-27), or nullopt for an
+// actor value that is not a skill. The core lists the names in the order of
+// the actor values, from OneHanded on (tables.h); the game's own names differ
+// for two of them (Marksman, Speechcraft).
+[[nodiscard]] std::optional<std::string> vanillaSkillKey(RE::ActorValue skill);
 
 // Trains the player's stats for the skill reaching each of `levels`, in
 // order, through StatsService::trainSkillLevelUp(); `skill` is its key in the

@@ -49,22 +49,8 @@ std::string levelsText(const std::vector<std::int32_t>& levels)
 	return std::format("levels {} to {}", levels.front(), levels.back());
 }
 
-// The vanilla skill's name in the skills table (ST-27), or nullopt for an
-// actor value that is not a skill. The core lists the names in the order of
-// the actor values, from OneHanded on (tables.h); the game's own names differ
-// for two of them (Marksman, Speechcraft).
 // The game's 18 skills, as many as the core lists (default_tables_test.cpp).
 static_assert(std::to_underlying(RE::ActorValue::kEnchanting) - std::to_underlying(RE::ActorValue::kOneHanded) + 1 == 18);
-
-std::optional<std::string> vanillaSkillKey(RE::ActorValue skill)
-{
-	const auto names = vanillaSkills();
-	const auto index = std::to_underlying(skill) - std::to_underlying(RE::ActorValue::kOneHanded);
-	if (index < 0 || static_cast<std::size_t>(index) >= names.size()) {
-		return std::nullopt;
-	}
-	return std::string{ names[static_cast<std::size_t>(index)] };
-}
 
 class SkillIncreases final : public RE::BSTEventSink<RE::SkillIncrease::Event>
 {
@@ -96,6 +82,16 @@ public:
 };
 
 SkillIncreases g_skillIncreases;
+}
+
+std::optional<std::string> vanillaSkillKey(RE::ActorValue skill)
+{
+	const auto names = vanillaSkills();
+	const auto index = std::to_underlying(skill) - std::to_underlying(RE::ActorValue::kOneHanded);
+	if (index < 0 || static_cast<std::size_t>(index) >= names.size()) {
+		return std::nullopt;
+	}
+	return std::string{ names[static_cast<std::size_t>(index)] };
 }
 
 void trainSkillLevels(std::string_view cause, const std::string& skill, const std::vector<std::int32_t>& levels)
