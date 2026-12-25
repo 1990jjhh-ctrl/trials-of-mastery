@@ -53,7 +53,7 @@ void onDataLoaded()
 	registerLevelUpDiagnostics(ids);
 	installLevelUpHandling(ids);
 	registerSkillIncreaseSink(ids);
-	installSkillXpHooks();
+	installSkillXpHooks(ids);
 	installCsfSkillHooks();
 	testRegisterCsfCommands();
 }

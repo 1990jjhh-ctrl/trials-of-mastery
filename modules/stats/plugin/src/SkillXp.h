@@ -6,6 +6,8 @@
 
 namespace tom::stats
 {
+class AddressLookup;
+
 // Learning speed and skill XP modifiers (ST-12, ST-17; Stats plan, G6, S3
 // result): the XP the player earns by using a skill is multiplied after the
 // game's perks, on top of them. Only the player's skills gain XP, so the
@@ -48,6 +50,8 @@ struct SkillXpAward
 // skill XP routine, and the call of that routine for a use, which marks it as
 // one. Both sites are found and checked before either is patched; otherwise
 // the game stays unpatched, which is only logged (D9). So it does without a
-// stats service. Call once, at kDataLoaded, after the service is built.
-void installSkillXpHooks();
+// stats service. If only the first call can be written, its replacement only
+// calls the game's function. Call once, at kDataLoaded, after the service is
+// built.
+void installSkillXpHooks(const AddressLookup& ids);
 }
