@@ -91,6 +91,7 @@ endif()
 if(TOM_BUILD_PLUGIN)
     add_library(tom_stats_plugin SHARED
         plugin/src/ActorLifecycle.cpp
+        plugin/src/AddressLibrary.cpp
         plugin/src/AvApplier.cpp
         plugin/src/CsfSkills.cpp
         plugin/src/GameConfig.cpp

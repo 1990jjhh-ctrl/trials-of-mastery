@@ -1,5 +1,6 @@
 // SKSE entry point of the Stats plugin.
 
+#include "AddressLibrary.h"
 #include "HookSites.h"
 #include "Messaging.h"
 #include "Serialization.h"
@@ -28,6 +29,17 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	SKSE::log::info("{} {} loading on Skyrim {}", SKSE::GetPluginName(),
 		SKSE::GetPluginVersion().string("."), a_skse->RuntimeVersion().string("."));
 	tom::stats::testLogBuild();
+	// Without the messages, the module does nothing: it builds no service and
+	// installs no hook. The co-save callbacks need no address, and without a
+	// service they keep the save's stats (kept_record.h).
+	if (const auto library = tom::stats::checkGameAddressLibrary(); !library) {
+		SKSE::log::critical(
+			"The Address Library cannot be used: {}. The whole module is off this session; the stats in a save are "
+			"kept unread",
+			library.error());
+		tom::stats::registerSerialization();
+		return true;
+	}
 	createGameTrampoline();
 
 	if (!tom::stats::registerMessageListener()) {
