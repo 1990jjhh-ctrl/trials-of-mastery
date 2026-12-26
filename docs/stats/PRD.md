@@ -267,3 +267,4 @@ Status levels and domain ownership are defined in the [overview](../PRD.md#5-com
   - What happens to Health, Magicka and Stamina bought before the patch was installed?
   - Is the patch part of v1, or does it come later?
   - Can the API (ST-26) do what the patch needs, giving the player points in a chosen stat? It lists no operation that adds points. It can add XP, set stat values (listed for NPC setup), and add modifiers and base adjustments; whether one of these fits, also for the player, is open.
+- END's fall damage mitigation and breath duration and the sneak reveal range below the default base (ST-11, ST-13a): what does an actor below the default base get? With relative curves (ST-9) these values are negative there.
