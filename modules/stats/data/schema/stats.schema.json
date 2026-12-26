@@ -44,7 +44,7 @@
       "additionalProperties": false
     },
     "effect": {
-      "description": "An actor-value effect (ST-10) or a named effect of the module (ST-11 to ST-13), with its curve.",
+      "description": "An actor-value effect (ST-10) or a named effect of the module (ST-11 to ST-13a), with its curve.",
       "oneOf": [{ "$ref": "#/$defs/actorValueEffect" }, { "$ref": "#/$defs/namedEffect" }]
     },
     "actorValueEffect": {
@@ -65,7 +65,16 @@
       "type": "object",
       "properties": {
         "named": {
-          "enum": ["CritChancePhysical", "CritChanceMagic", "LearningSpeed", "DamageRedirection", "MagicDamage"]
+          "enum": [
+            "CritChancePhysical",
+            "CritChanceMagic",
+            "LearningSpeed",
+            "DamageRedirection",
+            "MagicDamage",
+            "FallDamageMitigation",
+            "BreathDuration",
+            "SneakReveal"
+          ]
         },
         "input": {
           "description": "The curve's input (ST-9): \"relative\" is the effective stat minus the default base, \"absolute\" the effective stat. Without it, relative.",

@@ -27,14 +27,17 @@ namespace tom::stats
 // namespaced stat without a group is in its namespace's group (ST-21).
 inline constexpr std::string_view kOtherGroup = "Other";
 
-// The named effects the module implements (ST-11 to ST-13).
+// The named effects the module implements (ST-11 to ST-13a).
 enum class NamedEffect
 {
-	CritChancePhysical,  // ST-13
-	CritChanceMagic,     // ST-13
-	LearningSpeed,       // ST-12
-	DamageRedirection,   // ST-11
-	MagicDamage,         // WIS, PRD §7.3
+	CritChancePhysical,    // ST-13
+	CritChanceMagic,       // ST-13
+	LearningSpeed,         // ST-12
+	DamageRedirection,     // ST-11
+	MagicDamage,           // WIS, PRD §7.3
+	FallDamageMitigation,  // ST-11
+	BreathDuration,        // ST-11
+	SneakReveal,           // ST-13a
 };
 
 // An effect on a game actor value (ST-10), named as the game names it. The

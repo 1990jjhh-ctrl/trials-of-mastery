@@ -350,6 +350,32 @@ TEST_CASE("an effect needs exactly one target, a known named effect and a curve"
 	CHECK(rejection(Table::Stats, "STR", effect({ { "actorValue", "Health" } })) == "/STR/effects/E/curve: is missing");
 }
 
+TEST_CASE("the small END effects and the sneak reveal are named effects", "[tables]")
+{
+	const std::map<std::string, NamedEffect> expected{
+		{ "FallDamageMitigation", NamedEffect::FallDamageMitigation },
+		{ "BreathDuration", NamedEffect::BreathDuration },
+		{ "SneakReveal", NamedEffect::SneakReveal },
+	};
+	auto stats = coreStats();
+	for (const auto& [name, effect] : expected) {
+		stats["END"]["effects"][name] = { { "named", name }, { "curve", kLinear } };
+	}
+	auto tables = minimal();
+	tables.stats = merge(Table::Stats, { { "_default.json", stats } });
+
+	const auto result = buildTables(tables);
+
+	REQUIRE(result);
+	const auto& effects = result->stats.at(StatId{ "END" }).effects;
+	REQUIRE(effects.size() == expected.size());
+	for (const auto& [name, effect] : expected) {
+		INFO(name);
+		CHECK(std::get<NamedEffect>(effects.at(name).target) == effect);
+		CHECK(effects.at(name).input == CurveInput::Relative);
+	}
+}
+
 TEST_CASE("only a named effect sets its curve input, as relative or absolute", "[tables][validator]")
 {
 	const auto effect = [](const json& value) { return json{ { "base", 10 }, { "effects", { { "E", value } } } }; };

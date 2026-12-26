@@ -172,6 +172,10 @@ TEST_CASE("the schemas reject what the entry validators reject", "[tables][data]
 	CHECK_FALSE(rejects("actions", { { "Fish:Catch", json::object() } }));
 	CHECK_FALSE(rejects("stats", { { "STR", { { "base", 10.0 }, { "raceAdjustments", { { "NordRace", 1 } } } } } }));
 	CHECK_FALSE(rejects("stats", { { "DEX", { { "effects", { { "CritChanceMagic", { { "input", "absolute" } } } } } } } }));
+	for (const auto* name : { "FallDamageMitigation", "BreathDuration", "SneakReveal" }) {
+		INFO(name);
+		CHECK_FALSE(rejects("stats", { { "WIS", { { "effects", { { "MagicDamage", { { "named", name } } } } } } } }));
+	}
 }
 
 TEST_CASE("the validator throws on a schema keyword it does not know, also inside anyOf", "[tables][schema]")

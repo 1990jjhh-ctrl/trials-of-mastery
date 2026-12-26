@@ -34,8 +34,8 @@ constexpr std::array<std::string_view, 21> kBuiltInActions{ "WeaponSwing", "BowD
 	"Detection" };
 
 // In the order of NamedEffect.
-constexpr std::array<std::string_view, 5> kNamedEffectNames{ "CritChancePhysical", "CritChanceMagic", "LearningSpeed",
-	"DamageRedirection", "MagicDamage" };
+constexpr std::array<std::string_view, 8> kNamedEffectNames{ "CritChancePhysical", "CritChanceMagic", "LearningSpeed",
+	"DamageRedirection", "MagicDamage", "FallDamageMitigation", "BreathDuration", "SneakReveal" };
 
 constexpr std::array<std::string_view, 6> kStatKeys{ "group", "displayName", "shortName", "base", "raceAdjustments", "effects" };
 constexpr std::array<std::string_view, 4> kEffectKeys{ "actorValue", "named", "input", "curve" };
