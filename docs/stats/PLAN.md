@@ -1316,7 +1316,7 @@ Not covered:
   - Finds each site by its scan from the S5 result (exactly one match, vanilla target) and logs whose function each vtable slot held. If a site is not found, that part stays off for the session and the log says why, with no message box ([D9](#decisions-taken)).
   - Both hooks need the chance inside the game's computation, on worker threads (428 to 440 in S5) and, for some effects, on the `kPostLoad` thread (388), so they follow G1's thread rule for values needed at once (assumption 15). The crit shifts of other modules run on those threads too, which A1 documents. The hooks log their thread.
   - `critChance` can be infinite or NaN (a curve or a shift from another module). G8 does not hand such a value to the game: it falls back to the base crit chance, or to no crit if that is not finite either, and logs it. Whether to also clamp to [0, 100 %] is for the user.
-  - The crit chance's unit (fraction or percent, and how it maps to the game's crit value) is part of OQ-2. G8 does not pick it silently: it is raised with the user before G8 starts, and the placeholder curve's `TODO(OQ-2)` names it.
+  - The crit chance is in percent ([ST-13](PRD.md#73-effects); user decision, 2026-12-26), the unit the game rolls in, so G8 adds `critChance` to the game's chance as it is, with no conversion.
   - Open technical points, not user decisions: the player as attacker and the crit perks setting the chance (not seen in S5), a concentration spell held by the player, Absorb and Dual effects, and the 1.6.x byte patterns.
 - **Verification:**
   - `in-game` plus `log`: the logged crit chance follows the curve, and over many hits the crit rate is close to it.
