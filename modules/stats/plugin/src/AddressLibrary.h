@@ -14,4 +14,14 @@ namespace tom::stats
 // SKSE checks at startup that it can open the file. If not, it does not load
 // this plugin and shows its own message, so a missing file never gets here.
 [[nodiscard]] std::expected<void, std::string> checkGameAddressLibrary();
+
+// Whether the Address Library has the IDs that find the player, the other
+// actors, and an actor value by its name. Fails with the reason for the log.
+// Without one of them, the module is off as with a file it cannot use
+// (docs/stats/PRD.md#8-constraints), so the rest of the plugin looks them up
+// unchecked. Call it only once checkGameAddressLibrary() passed.
+//
+// Actor values count because of the save: with AvDeltas only skipped, it would
+// hold contributions the game never got, and no later load would apply them.
+[[nodiscard]] std::expected<void, std::string> checkCharacterLookup();
 }

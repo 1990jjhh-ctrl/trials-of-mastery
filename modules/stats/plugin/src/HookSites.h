@@ -28,17 +28,21 @@ inline constexpr std::size_t kNearCallJumpSize = 14;
 inline constexpr std::size_t kIndirectCallPointerSize = 8;
 
 // Address Library IDs (AE) that CommonLibSSE-NG looks up inside its own
-// functions, named after them. A hook that uses one checks its IDs first.
+// functions, named after them. What uses one checks its IDs first.
 namespace library_ids
 {
 inline constexpr REL::ID kUiGetSingleton{ 400327 };
 inline constexpr REL::ID kPlayerGetSingleton{ 403521 };
 inline constexpr REL::ID kActorGetLevel{ 37334 };
+inline constexpr REL::ID kLookupActorValueByName{ 27203 };
 inline constexpr REL::ID kSkillIncreaseGetEventSource{ 40320 };
 inline constexpr REL::ID kLevelIncreaseGetEventSource{ 40319 };
 // BSTEventSource::AddEventSink() grows an array through the MemoryManager's
 // GetSingleton(), Allocate() and Deallocate().
 inline constexpr std::array kAddEventSink{ REL::ID{ 11141 }, REL::ID{ 68115 }, REL::ID{ 68117 } };
+// TESForm::LookupByID(): the map of all forms, its lock, and that lock's
+// LockForRead() and UnlockForRead().
+inline constexpr std::array kLookupById{ REL::ID{ 400507 }, REL::ID{ 400517 }, REL::ID{ 68233 }, REL::ID{ 68239 } };
 }
 
 // Finds Address Library IDs without ending the game for a missing one. It
