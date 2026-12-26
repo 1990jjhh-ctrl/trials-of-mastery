@@ -148,6 +148,17 @@ double baseCritChance(const ActorStats& actor, const StatsTable& stats, CritKind
 	return namedEffectValue(actor, stats, effect);
 }
 
+double spellCritMultiplier(const StatsTable& stats)
+{
+	double highest = 1.0;
+	for (const auto& [id, entry] : stats) {
+		for (const auto& [name, effect] : entry.effects) {
+			highest = std::max(highest, effect.critMultiplier.value_or(1.0));
+		}
+	}
+	return highest;
+}
+
 bool CritShiftRegistry::set(const std::string& owner, CritShift shift)
 {
 	if (owner.empty() || !shift) {

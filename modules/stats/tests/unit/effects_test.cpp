@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -44,6 +45,7 @@ using tom::stats::RedirectSplit;
 using tom::stats::removeBaseAdjustment;
 using tom::stats::setBaseAdjustment;
 using tom::stats::sneakRevealRange;
+using tom::stats::spellCritMultiplier;
 using tom::stats::splitDamage;
 using tom::stats::StatEntry;
 using tom::stats::StatId;
@@ -490,6 +492,30 @@ TEST_CASE("the base crit chance comes from the crit effect of its kind", "[effec
 	// DEX 5, plus PER's absolute 10
 	CHECK(baseCritChance(fixture.actor, fixture.table, CritKind::Physical) == 15.0);
 	CHECK(baseCritChance(fixture.actor, fixture.table, CritKind::Magic) == 2.5);
+}
+
+TEST_CASE("the spell crit multiplier is the highest that a stat sets, or 1", "[effects][crit]")
+{
+	const auto magicCrit = [](std::optional<double> multiplier) {
+		Effect effect = namedEffect(NamedEffect::CritChanceMagic, 0.25);
+		effect.critMultiplier = multiplier;
+		return effect;
+	};
+	StatsTable table;
+	CHECK(spellCritMultiplier(table) == 1.0);
+
+	table[kDex].effects["Crit"] = magicCrit(std::nullopt);
+	CHECK(spellCritMultiplier(table) == 1.0);
+
+	table[kPer].effects["Crit"] = magicCrit(1.5);
+	CHECK(spellCritMultiplier(table) == 1.5);
+
+	table[kDex].effects["Crit"] = magicCrit(2.0);
+	CHECK(spellCritMultiplier(table) == 2.0);
+
+	table[kDex].effects["Crit"] = magicCrit(1.5);
+	table[kPer].effects["Crit"] = magicCrit(2.0);
+	CHECK(spellCritMultiplier(table) == 2.0);
 }
 
 TEST_CASE("crit shifts from two owners add up and get the kind and the current base chance", "[effects][crit]")

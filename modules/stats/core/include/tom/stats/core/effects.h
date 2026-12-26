@@ -106,6 +106,11 @@ enum class CritKind
 // The crit effect of that kind, from every stat that lists it (ST-13).
 [[nodiscard]] double baseCritChance(const ActorStats& actor, const StatsTable& stats, CritKind kind);
 
+// The factor of a magic crit on the effect's Health damage (ST-13): the highest
+// critMultiplier of the stats' effects, or 1 when none sets one. As for
+// updateContributions, the caller passes the active stats only.
+[[nodiscard]] double spellCritMultiplier(const StatsTable& stats);
+
 // A shift of the crit chance that another module registers (ST-13), e.g. the
 // luck module from LUC (LU-7). It gets the actor, the kind and the current
 // base crit chance and returns the amount to add.

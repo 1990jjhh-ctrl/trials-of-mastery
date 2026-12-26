@@ -333,6 +333,11 @@ public:
 	// an unknown actor.
 	[[nodiscard]] std::expected<double, Error> critChance(ActorId actor, CritKind kind) const;
 
+	// The factor of a magic crit on the effect's Health damage (ST-13): the
+	// highest one the active stats set, or 1 when none does. It is the same
+	// for every actor.
+	[[nodiscard]] double spellCritMultiplier() const;
+
 	// Trains the player's stats for a skill reaching levelReached
 	// (ST-14, ST-16): addXp() of skillLevelUpXp() with the service's tables
 	// and XP modifiers, with the events of addXp(). An unmapped skill gives

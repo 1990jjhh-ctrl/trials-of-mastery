@@ -513,6 +513,11 @@ std::expected<double, Error> StatsService::critChance(ActorId actor, CritKind ki
 	});
 }
 
+double StatsService::spellCritMultiplier() const
+{
+	return tom::stats::spellCritMultiplier(activeTable_);
+}
+
 std::expected<std::vector<AvDelta>, Error> StatsService::trainSkillLevelUp(const std::string& skill, std::int32_t levelReached)
 {
 	return findActor(player_).transform([&](ActorState* state) {
