@@ -268,6 +268,16 @@
           "c": 0.02
         },
         "_todo": "TODO(OQ-4): placeholder learning-speed curve"
+      },
+      "SneakReveal": {
+        "named": "SneakReveal",
+        "curve": {
+          "curve": "asymptotic",
+          "S": 0,
+          "E": 2000,
+          "c": 0.01
+        },
+        "_todo": "TODO(OQ-12): placeholder sneak reveal range, assumed in game units"
       }
     }
   },

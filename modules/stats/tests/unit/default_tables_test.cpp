@@ -46,6 +46,7 @@ using tom::stats::MergeResult;
 using tom::stats::NamedEffect;
 using tom::stats::PluginInfo;
 using tom::stats::PluginQuery;
+using tom::stats::sneakRevealRange;
 using tom::stats::StatId;
 using tom::stats::Table;
 using tom::stats::Tables;
@@ -352,6 +353,18 @@ TEST_CASE("the shipped fall damage mitigation and breath duration grow with END 
 	CHECK(breathDuration(actor, tables.stats) > 0.0);
 }
 
+TEST_CASE("the shipped sneak reveal range grows with PER from 0 at its default base (ST-13a)", "[tables][data]")
+{
+	const auto   tables = builtShipped();
+	const StatId per{ "PER" };
+	ActorStats   actor;
+	initStat(actor, per, 10);
+	CHECK(sneakRevealRange(actor, tables.stats) == 0.0);
+
+	actor.values[per].accumulated = 10;
+	CHECK(sneakRevealRange(actor, tables.stats) > 0.0);
+}
+
 TEST_CASE("the shipped crit effects follow the effective DEX (ST-13)", "[tables][data]")
 {
 	const auto  tables = builtShipped();
@@ -417,5 +430,5 @@ TEST_CASE("the shipped placeholders are marked with their open question", "[tabl
 		markers.insert(placeholder.note.substr(0, placeholder.note.find(')') + 1));
 	}
 	CHECK(markers == std::set<std::string>{ "TODO(OQ-2)", "TODO(OQ-3)", "TODO(OQ-4)", "TODO(OQ-5)", "TODO(OQ-6)", "TODO(OQ-7)", "TODO(OQ-9)",
-						 "TODO(OQ-10)", "TODO(OQ-11)" });
+						 "TODO(OQ-10)", "TODO(OQ-11)", "TODO(OQ-12)" });
 }
