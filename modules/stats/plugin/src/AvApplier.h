@@ -6,6 +6,13 @@
 
 namespace tom::stats
 {
+class AddressLookup;
+
+// Finds out whether the log can show the permanent modifiers that
+// applyAvDeltas() changes; if not, that is logged and the AvDeltas are applied
+// all the same. Call once, at kDataLoaded, before the stats service exists.
+void prepareAvDeltaLog(const AddressLookup& ids);
+
 // The AvApplier of G3 (ST-10, Stats plan): applies the AvDeltas of the service
 // to the actors. Each one is added to the permanent modifier of its actor
 // value, the one the console's modav and Papyrus' ModActorValue change. The

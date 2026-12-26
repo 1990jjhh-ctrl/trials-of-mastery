@@ -1,5 +1,6 @@
 #include "AddressLibrary.h"
 
+#include "HookSites.h"
 #include "TestHooks.h"
 
 #include "tom/stats/core/address_library.h"
@@ -30,5 +31,12 @@ std::expected<void, std::string> checkGameAddressLibrary()
 		return std::unexpected(std::format("{}: {}", path.string(), usable.error()));
 	}
 	return {};
+}
+
+std::expected<void, std::string> checkCharacterLookup()
+{
+	std::vector<REL::ID> ids{ library_ids::kPlayerGetSingleton, library_ids::kLookupActorValueByName };
+	ids.insert(ids.end(), library_ids::kLookupById.begin(), library_ids::kLookupById.end());
+	return AddressLookup().require(ids);
 }
 }

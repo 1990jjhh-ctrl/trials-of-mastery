@@ -1,11 +1,13 @@
 #include "GameConfig.h"
 
+#include "HookSites.h"
 #include "Service.h"
 
 #include "tom/stats/core/config/configuration.h"
 #include "tom/stats/core/stats_service.h"
 #include "tom/stats/core/table_merge.h"
 
+#include <array>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -148,11 +150,13 @@ std::unique_ptr<StatsService> buildService(Configuration configuration)
 	return std::make_unique<StatsService>(configuration.settings.settings, std::move(*configuration.tables), kPlayer);
 }
 
-void load()
+void load(const AddressLookup& ids)
 {
-	auto* dataHandler = RE::TESDataHandler::GetSingleton();
+	const auto  known = ids.require(std::array{ library_ids::kDataHandlerGetSingleton });
+	auto* const dataHandler = known ? RE::TESDataHandler::GetSingleton() : nullptr;
 	if (dataHandler == nullptr) {
-		SKSE::log::error("No data handler; the configuration is not loaded and there is no stats service");
+		SKSE::log::error("No data handler: {}; the configuration is not loaded and there is no stats service this session",
+			known ? "the game has none" : known.error());
 		return;
 	}
 	SKSE::log::info("Loading the configuration on thread {}", REX::W32::GetCurrentThreadId());
@@ -175,10 +179,10 @@ void load()
 }
 }
 
-void loadConfigurationAndService()
+void loadConfigurationAndService(const AddressLookup& ids)
 {
 	try {
-		load();
+		load(ids);
 	} catch (const std::exception& error) {
 		SKSE::log::error("Loading the configuration failed: {}; there is no stats service this session", error.what());
 	}

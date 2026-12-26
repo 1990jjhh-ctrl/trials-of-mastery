@@ -89,7 +89,7 @@ Each run starts the game in `qasmoke` and ends with a stop. A run forces failure
    - `Level-up hook: the trampoline at 0x… is out of reach of the call that ends at 0x…`, then G5 off; `Skill XP: the trampoline at 0x… is out of reach of the call that ends at 0x…`, then G6 vanilla off. If the log has the `no memory` line of run 6 instead, the far address was not free: write it down, the run did not check the reach.
    - `CSF: no memory for a trampoline within reach of CustomSkills.dll`, then G4 CSF off and G6 CSF off.
    - Vanilla level-up, without the `LevelIncrease event` line. Both XP hooks off. Vanilla training on, CSF training off.
-6. **No memory near the game; missing IDs of G5 and of the perk entry.** Failure file:
+6. **No memory near the game; missing IDs of G5 and of the perk entry.** As run before G6b: since then, `id 403521` turns the whole module off ([G6b.md](G6b.md), run 2). To repeat this run, leave that line out; the lines below then do not name 403521, and the level-up diagnostics are on. Failure file:
 
    ```txt
    trampoline SkyrimSE.exe none
@@ -132,7 +132,7 @@ Each run starts the game in `qasmoke` and ends with a stop. A run forces failure
 - **A missing Address Library file.** SKSE 2.3.1 looks for the file at startup. Without it, SKSE does not load the plugins that need it and shows its own box, before any code of this module runs.
 - **SKSE without a trampoline interface, or with a full branch pool.** The module uses neither.
 - **`UI::GetSingleton()` or an event source that is null, an exception during an install, a write that lands but reads back wrong.** Read in the code only.
-- **The IDs of `AddEventSink()` (11141, 68115, 68117) and `UI::GetSingleton()` (400327).** An `id` line can force them, but they go through the same check as run 6's. G2's race-change sinks use the same IDs unchecked, so in a library that really lacks one, the game would end there.
+- **The IDs of `AddEventSink()` (11141, 68115, 68117) and `UI::GetSingleton()` (400327).** An `id` line can force them, but they go through the same check as run 6's. [G6b.md](G6b.md) forces them for G2's race-change sinks.
 
 ## Observed
 

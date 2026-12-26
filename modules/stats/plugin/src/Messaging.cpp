@@ -1,6 +1,7 @@
 #include "Messaging.h"
 
 #include "ActorLifecycle.h"
+#include "AvApplier.h"
 #include "CsfSkills.h"
 #include "GameConfig.h"
 #include "HookSites.h"
@@ -61,9 +62,10 @@ void install(std::string_view feature, void (*installer)(const AddressLookup&), 
 
 void onDataLoaded()
 {
-	loadConfigurationAndService();
-	registerRaceChangeSinks();
 	const AddressLookup ids;
+	install("AvDelta log", prepareAvDeltaLog, ids);
+	loadConfigurationAndService(ids);
+	install("Race changes", registerRaceChangeSinks, ids);
 	install("Level-up diagnostics", registerLevelUpDiagnostics, ids);
 	install("Level-up hook", installLevelUpHandling, ids);
 	install("Skill training", registerSkillIncreaseSink, ids);
@@ -72,10 +74,10 @@ void onDataLoaded()
 	testRegisterCsfCommands();
 }
 
-void onMessage(Messaging::Message* message)
+void handle(const Messaging::Message& message)
 {
-	SKSE::log::info("SKSE message {} ({})", messageName(message->type), message->type);
-	switch (message->type) {
+	SKSE::log::info("SKSE message {} ({})", messageName(message.type), message.type);
+	switch (message.type) {
 	case Messaging::kPostLoad:
 		registerCsfListener();
 		return;
@@ -87,7 +89,7 @@ void onMessage(Messaging::Message* message)
 		return;
 	case Messaging::kPostLoadGame:
 		// SKSE passes whether the load succeeded as the data pointer itself.
-		if (message->data == nullptr) {
+		if (message.data == nullptr) {
 			SKSE::log::warn("The load failed; the actors are not renewed");
 			return;
 		}
@@ -95,6 +97,19 @@ void onMessage(Messaging::Message* message)
 		return;
 	default:
 		return;
+	}
+}
+
+// Nothing may escape into the game, which would end it, such as when memory
+// runs out. If building the AddressLookup fails at kDataLoaded, there is no
+// stats service and no hook this session.
+void onMessage(Messaging::Message* message)
+{
+	try {
+		handle(*message);
+	} catch (const std::exception& error) {
+		SKSE::log::error("SKSE message {} failed: {}; the rest of what it starts is skipped", messageName(message->type),
+			error.what());
 	}
 }
 }

@@ -1,6 +1,7 @@
 #include "ActorLifecycle.h"
 
 #include "AvApplier.h"
+#include "HookSites.h"
 #include "Serialization.h"
 #include "Service.h"
 #include "TestHooks.h"
@@ -8,6 +9,7 @@
 #include "tom/stats/core/actor_lifecycle.h"
 #include "tom/stats/core/stats_service.h"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -159,9 +161,18 @@ void onPostLoadGame()
 	testAfterLoad();
 }
 
-void registerRaceChangeSinks()
+void registerRaceChangeSinks(const AddressLookup& ids)
 {
-	RE::ScriptEventSourceHolder::GetSingleton()->AddEventSink<RE::TESSwitchRaceCompleteEvent>(&g_raceChanges);
-	RE::UI::GetSingleton()->AddEventSink<RE::MenuOpenCloseEvent>(&g_raceChanges);
+	const auto known = ids.requireWithSink(
+		std::array{ library_ids::kScriptEventSourceHolderGetSingleton, library_ids::kUiGetSingleton });
+	auto* const events = known ? RE::ScriptEventSourceHolder::GetSingleton() : nullptr;
+	auto* const ui = known ? RE::UI::GetSingleton() : nullptr;
+	if (events == nullptr || ui == nullptr) {
+		SKSE::log::error("Race changes: {}; they are not followed this session",
+			known ? "the game has no script events or no UI" : known.error());
+		return;
+	}
+	events->AddEventSink<RE::TESSwitchRaceCompleteEvent>(&g_raceChanges);
+	ui->AddEventSink<RE::MenuOpenCloseEvent>(&g_raceChanges);
 }
 }

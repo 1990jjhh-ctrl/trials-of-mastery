@@ -1,9 +1,13 @@
 #include "AvApplier.h"
 
+#include "HookSites.h"
 #include "Serialization.h"
 #include "TestHooks.h"
 
+#include <array>
+#include <atomic>
 #include <cmath>
+#include <format>
 #include <optional>
 #include <string>
 #include <utility>
@@ -13,6 +17,9 @@ namespace tom::stats
 {
 namespace
 {
+// Set by prepareAvDeltaLog(), read on any thread.
+std::atomic<bool> g_readsModifiers{ false };
+
 // The actor value the game knows by that name, or nullopt.
 std::optional<RE::ActorValue> actorValueNamed(const std::string& name)
 {
@@ -23,6 +30,15 @@ std::optional<RE::ActorValue> actorValueNamed(const std::string& name)
 		return std::nullopt;
 	}
 	return value;
+}
+
+// The actor value's permanent modifier, for the log.
+std::string permanentModifier(const RE::Actor& actor, RE::ActorValue actorValue)
+{
+	if (!g_readsModifiers) {
+		return "unread";
+	}
+	return std::format("{}", actor.GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kPermanent, actorValue));
 }
 
 // Adds the AvDelta to the actor value's permanent modifier and logs it.
@@ -42,12 +58,11 @@ void applyDelta(std::string_view cause, RE::Actor& actor, const AvDelta& change)
 			change.actorValue, change.delta);
 		return;
 	}
-	constexpr auto permanent = RE::ACTOR_VALUE_MODIFIER::kPermanent;
-	const float    before = actor.GetActorValueModifier(permanent, *actorValue);
-	actor.AsActorValueOwner()->ModActorValue(permanent, *actorValue, amount);
+	const std::string before = permanentModifier(actor, *actorValue);
+	actor.AsActorValueOwner()->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, *actorValue, amount);
 	SKSE::log::info("AvDelta {}: actor {:08X} {} {:+} applied on thread {}, permanent modifier {} -> {}", cause, id,
 		change.actorValue, change.delta, REX::W32::GetCurrentThreadId(), before,
-		actor.GetActorValueModifier(permanent, *actorValue));
+		permanentModifier(actor, *actorValue));
 }
 
 void logNotApplied(std::string_view cause, RE::FormID id, const std::vector<AvDelta>& deltas)
@@ -75,6 +90,16 @@ void applyToActor(std::string_view cause, RE::FormID id, const std::vector<AvDel
 	}
 	testLogActorValues(cause, *actor);
 }
+}
+
+void prepareAvDeltaLog(const AddressLookup& ids)
+{
+	const auto known = ids.require(std::array{ library_ids::kGetActorValueModifier });
+	if (!known) {
+		SKSE::log::warn("AvDeltas: {}; they are applied, but the log does not show the permanent modifiers",
+			known.error());
+	}
+	g_readsModifiers = known.has_value();
 }
 
 void applyAvDeltas(std::string_view cause, const AvDeltasByActor& deltas)

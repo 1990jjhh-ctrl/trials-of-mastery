@@ -6,6 +6,9 @@
 #include "Serialization.h"
 #include "TestHooks.h"
 
+#include <exception>
+#include <string_view>
+
 namespace
 {
 // Holds a jump for each replaced 5-byte call of the game: two of the level-up
@@ -18,26 +21,33 @@ void createGameTrampoline()
 		4 * tom::stats::kNearCallJumpSize);
 	if (!memory) {
 		SKSE::log::error("{}; the hooks in the game's code will not be installed", memory.error());
+		return;
 	}
-}
+	SKSE::log::info("Trampoline near SkyrimSE.exe at {:#x}, {:#x} bytes", *memory, SKSE::GetTrampoline().capacity());
 }
 
-SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
+// Leaves the whole module off: without the SKSE messages it builds no service
+// and installs no hook. The co-save callbacks need no address, and without a
+// service they keep the save's stats (kept_record.h).
+void turnOff(std::string_view what, std::string_view reason)
 {
-	// Opens Documents/My Games/Skyrim Special Edition/SKSE/<plugin name>.log.
-	SKSE::Init(a_skse);
+	tom::stats::registerSerialization();
+	SKSE::log::critical("{}: {}. The whole module is off this session; the stats in a save are kept unread", what,
+		reason);
+}
+
+// Whether SKSE keeps the plugin loaded.
+bool load(const SKSE::LoadInterface& skse)
+{
 	SKSE::log::info("{} {} loading on Skyrim {}", SKSE::GetPluginName(),
-		SKSE::GetPluginVersion().string("."), a_skse->RuntimeVersion().string("."));
+		SKSE::GetPluginVersion().string("."), skse.RuntimeVersion().string("."));
 	tom::stats::testLogBuild();
-	// Without the messages, the module does nothing: it builds no service and
-	// installs no hook. The co-save callbacks need no address, and without a
-	// service they keep the save's stats (kept_record.h).
 	if (const auto library = tom::stats::checkGameAddressLibrary(); !library) {
-		SKSE::log::critical(
-			"The Address Library cannot be used: {}. The whole module is off this session; the stats in a save are "
-			"kept unread",
-			library.error());
-		tom::stats::registerSerialization();
+		turnOff("The Address Library cannot be used", library.error());
+		return true;
+	}
+	if (const auto characters = tom::stats::checkCharacterLookup(); !characters) {
+		turnOff("Characters or their actor values cannot be looked up", characters.error());
 		return true;
 	}
 	createGameTrampoline();
@@ -48,4 +58,19 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	}
 	tom::stats::registerSerialization();
 	return true;
+}
+}
+
+SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
+{
+	// Opens Documents/My Games/Skyrim Special Edition/SKSE/<plugin name>.log.
+	SKSE::Init(a_skse);
+	// Nothing may escape into SKSE. load() registers for the messages last, so
+	// an exception, such as when memory runs out, leaves nothing half on.
+	try {
+		return load(*a_skse);
+	} catch (const std::exception& error) {
+		turnOff("The plugin could not be set up", error.what());
+		return true;
+	}
 }

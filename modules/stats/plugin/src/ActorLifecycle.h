@@ -2,6 +2,8 @@
 
 namespace tom::stats
 {
+class AddressLookup;
+
 // The actors' side of a new game and a load (docs/stats/PLAN.md, G2). The
 // co-save part is in Serialization.h.
 
@@ -18,7 +20,8 @@ void onPostLoadGame();
 
 // Registers the sinks that follow race changes (ST-3, Stats plan, assumption
 // 11): the game's race switch event, for the player and every known actor,
-// and the closing of the race menu, for the player. Call once, at
-// kDataLoaded.
-void registerRaceChangeSinks();
+// and the closing of the race menu, for the player. If one of them cannot be
+// registered, neither is, and that is only logged: race changes are then not
+// followed this session. Call once, at kDataLoaded.
+void registerRaceChangeSinks(const AddressLookup& ids);
 }
