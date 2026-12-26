@@ -3,6 +3,7 @@
 #include "HookSites.h"
 
 #include <cstddef>
+#include <optional>
 
 namespace tom::stats
 {
@@ -27,6 +28,43 @@ namespace tom::stats
 // first attack of each kind by an actor with stats on each thread is logged
 // with the thread; the later ones are not. A term of the chance that is not
 // finite is logged once per session, kind and owner.
+
+// The module's parts of a crit chance and its cap, in percent.
+struct CritTerms
+{
+	double bonus = 0.0;
+	double penalty = 0.0;
+	double cap = 0.0;
+};
+
+// What the hooks did with one attack, for the test hooks (TestHooks.h).
+struct WeaponCrit
+{
+	std::optional<CritTerms> terms;        // nullopt: the attacker has no stats
+	double                   scale = 1.0;  // the weapon's, of the terms
+	float                    game = 0.0F;  // the chance the game computed
+	float                    total = 0.0F;
+};
+
+enum class SpellOutcome
+{
+	NoHealthDamage,
+	OwnHealth,
+	NotFromHand,
+	NoStats,
+	Rolled,
+};
+
+struct SpellCrit
+{
+	SpellOutcome outcome = SpellOutcome::NoHealthDamage;
+	float        before = 0.0F;  // the magnitude after the perks
+	// Only for Rolled. It is a crit if the roll is below the chance.
+	CritTerms terms{};
+	double    chance = 0.0;
+	double    roll = 0.0;
+	double    multiplier = 1.0;
+};
 
 // The trampoline memory the hooks take: a jump for the replaced call.
 inline constexpr std::size_t kCritChanceTrampolineSize = kNearCallJumpSize;

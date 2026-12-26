@@ -22,7 +22,7 @@ void createGameTrampoline()
 	const auto code = REL::Module::get().segment(REL::Segment::textx);
 	const auto memory = tom::stats::createTrampoline(SKSE::GetTrampoline(), "SkyrimSE.exe", code.address() + code.size(),
 		4 * tom::stats::kNearCallJumpSize + tom::stats::kDamageRedirectionTrampolineSize +
-			tom::stats::kCritChanceTrampolineSize);
+			tom::stats::kCritChanceTrampolineSize + tom::stats::testTrampolineSize());
 	if (!memory) {
 		SKSE::log::error("{}; the hooks in the game's code will not be installed", memory.error());
 		return;

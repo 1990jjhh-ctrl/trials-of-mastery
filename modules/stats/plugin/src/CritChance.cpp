@@ -164,15 +164,24 @@ void guarded(CritKind kind, Function&& function)
 	}
 }
 
-// Applies the attacker's crits to the chance the game computed, in percent.
-void addPhysicalCrit(const RE::Actor& attacker, const RE::TESObjectWEAP* weapon, float& chance)
+CritTerms termsOf(const ActorCrit& crit)
 {
-	const auto crit = critOf(attacker.GetFormID(), CritKind::Physical);
-	if (!crit) {
-		return;
-	}
+	return { .bonus = crit.parts.bonus, .penalty = crit.parts.penalty, .cap = crit.cap };
+}
+
+// The chance the attacker's crits make of the one the game computed, both in
+// percent.
+WeaponCrit weaponCrit(const RE::Actor& attacker, const RE::TESObjectWEAP* weapon, float game)
+{
 	const double scale = weapon != nullptr ? weaponCritScale(weapon->criticalData.prcntMult) : 1.0;
-	chance = static_cast<float>(totalCritChance(chance, crit->parts, scale, crit->cap));
+	const auto   crit = critOf(attacker.GetFormID(), CritKind::Physical);
+	if (!crit) {
+		return { .terms = std::nullopt, .scale = scale, .game = game, .total = game };
+	}
+	return { .terms = termsOf(*crit),
+		.scale = scale,
+		.game = game,
+		.total = static_cast<float>(totalCritChance(game, crit->parts, scale, crit->cap)) };
 }
 
 // Replaces the call of the target's Mod Enemy Critical Hit Chance.
@@ -181,7 +190,11 @@ void lastPerkCall(std::uint32_t entryPoint, RE::Actor* target, RE::TESObjectWEAP
 {
 	g_handleEntryPoint(entryPoint, target, weapon, attacker, chance);
 	if (attacker != nullptr) {
-		guarded(CritKind::Physical, [&] { addPhysicalCrit(*attacker, weapon, *chance); });
+		guarded(CritKind::Physical, [&] {
+			const auto crit = weaponCrit(*attacker, weapon, *chance);
+			*chance = crit.total;
+			testLogWeaponCrit(*attacker, target, weapon, crit);
+		});
 	}
 }
 
@@ -213,12 +226,12 @@ std::expected<std::size_t, std::string> hookHitCrit(const AddressLookup& ids)
 	return found->offset;
 }
 
-// Whether the effect takes Health from someone other than its caster.
-bool damagesHealth(const RE::ValueModifierEffect& effect, const RE::Actor& caster, RE::MagicTarget& target)
+// Whether the effect takes Health.
+bool damagesHealth(const RE::ValueModifierEffect& effect)
 {
 	const auto* const base = effect.GetBaseObject();
 	return effect.actorValue == RE::ActorValue::kHealth && base != nullptr && base->IsDetrimental() &&
-	       effect.magnitude > 0.0F && target.GetTargetStatsObject() != &caster;
+	       effect.magnitude > 0.0F;
 }
 
 // Whether the effect comes from a spell or a staff cast from a hand. Hazards,
@@ -267,19 +280,35 @@ void multiplyHealthDamage(RE::ValueModifierEffect& effect, EffectClass effectCla
 }
 
 // Rolls the crit of a new effect, whose perks are applied.
-void rollSpellCrit(RE::ValueModifierEffect& effect, EffectClass effectClass, const RE::Actor& caster,
+SpellCrit rollSpellCrit(RE::ValueModifierEffect& effect, EffectClass effectClass, const RE::Actor& caster,
 	RE::MagicTarget& target)
 {
-	if (!damagesHealth(effect, caster, target) || !isCastFromHand(effect)) {
-		return;
+	SpellCrit result{ .outcome = SpellOutcome::NoHealthDamage, .before = effect.magnitude };
+	if (!damagesHealth(effect)) {
+		return result;
+	}
+	if (target.GetTargetStatsObject() == &caster) {
+		result.outcome = SpellOutcome::OwnHealth;
+		return result;
+	}
+	if (!isCastFromHand(effect)) {
+		result.outcome = SpellOutcome::NotFromHand;
+		return result;
 	}
 	const auto crit = critOf(caster.GetFormID(), CritKind::Magic);
 	if (!crit) {
-		return;
+		result.outcome = SpellOutcome::NoStats;
+		return result;
 	}
-	if (rollPercent() < totalCritChance(0.0, crit->parts, 1.0, crit->cap)) {
-		multiplyHealthDamage(effect, effectClass, crit->spellMultiplier);
+	result.outcome = SpellOutcome::Rolled;
+	result.terms = termsOf(*crit);
+	result.chance = totalCritChance(0.0, crit->parts, 1.0, crit->cap);
+	result.roll = rollPercent();
+	result.multiplier = crit->spellMultiplier;
+	if (result.roll < result.chance) {
+		multiplyHealthDamage(effect, effectClass, result.multiplier);
 	}
+	return result;
 }
 
 // Replaces AdjustForPerks of the class.
@@ -289,8 +318,10 @@ void adjustForPerks(RE::ActiveEffect* effect, RE::TESObjectREFR* casterReference
 	g_adjustForPerks[std::to_underlying(Class)](effect, casterReference, target);
 	const auto* const caster = casterReference != nullptr ? casterReference->As<RE::Actor>() : nullptr;
 	if (g_spellCritsInstalled && caster != nullptr && target != nullptr) {
-		guarded(CritKind::Magic,
-			[&] { rollSpellCrit(static_cast<RE::ValueModifierEffect&>(*effect), Class, *caster, *target); });
+		guarded(CritKind::Magic, [&] {
+			const auto crit = rollSpellCrit(static_cast<RE::ValueModifierEffect&>(*effect), Class, *caster, *target);
+			testLogSpellCrit(*effect, *caster, target->GetTargetStatsObject(), crit);
+		});
 	}
 }
 
@@ -384,6 +415,7 @@ void installPhysicalCrits(const AddressLookup& ids)
 	}
 	SKSE::log::info("Crit chance: hooked the last perk entry call for the chance at {} + {:#x}; installed on thread {}",
 		kHitCrit.id(), *offset, REX::W32::GetCurrentThreadId());
+	testHookCritRoll(ids);
 }
 
 void installSpellCrits(const AddressLookup& ids)

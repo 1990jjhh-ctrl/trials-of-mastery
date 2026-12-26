@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CritChance.h"
 #include "DamageRedirection.h"
 #include "SkillXp.h"
 
@@ -16,11 +17,13 @@ namespace RE
 class ActiveEffect;
 class Actor;
 class HitData;
+class TESObjectREFR;
+class TESObjectWEAP;
 }
 
 namespace tom::stats
 {
-// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G7.md). Only a
+// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G8.md). Only a
 // test build has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in
 // every other build they do nothing (NoTestHooks.cpp).
 
@@ -61,6 +64,18 @@ void testLogHit(const RE::HitData& hit);
 void testLogEffect(const RE::ActiveEffect& effect, bool poison);
 void testLogDamage(RE::Actor& actor, const RE::Actor* source, const RedirectedDamage& damage);
 
+// Log what the crit hooks (CritChance.h) did with one attack. The crit of a
+// weapon comes with the game's roll, once testHookCritRoll() hooked it.
+void testLogWeaponCrit(const RE::Actor& attacker, const RE::Actor* target, const RE::TESObjectWEAP* weapon,
+	const WeaponCrit& crit);
+void testLogSpellCrit(const RE::ActiveEffect& effect, const RE::Actor& caster, const RE::TESObjectREFR* target,
+	const SpellCrit& crit);
+
+// Hooks the game's crit roll, only to log it. It takes the trampoline memory
+// that testTrampolineSize() asks for on top of the plugin's.
+void                      testHookCritRoll(const AddressLookup& ids);
+[[nodiscard]] std::size_t testTrampolineSize();
+
 // When a menu closes, runs the commands of the file kTestCsfFile names
 // through the interface of Custom Skills Framework (CSF), once for each
 // change of the file: one per line, "advance <skill ID> <magnitude>" or
@@ -69,14 +84,17 @@ void testLogDamage(RE::Actor& actor, const RE::Actor* source, const RedirectedDa
 // stat, and "skillxp <skill key> <m>" an XP modifier on the skill's XP, each
 // under the test's key; an amount of 0 undoes it. Three are for the damage
 // redirection: "place <NPC form ID> <count>" places NPCs at the player and logs
-// their reference IDs, "npc <reference ID> <amount>" gives an NPC stats, if it
-// has none, and sets the test's modifier on its END, and "difficulty player
-// <0 to 5>" sets the difficulty the menu sets. The skyrim-mcp bridge can neither call
+// their reference IDs, "npc <reference ID> <amount> [stat]" gives an NPC stats,
+// if it has none, and sets the test's modifier on its END or the stat named, and "difficulty player
+// <0 to 5>" sets the difficulty the menu sets. One is
+// for the crits: "critshift <name> <amount>" sets a crit shift under the test's
+// key and the name, which returns the amount, also nan, inf or -inf, at every
+// attack; 0 removes it. The skyrim-mcp bridge can neither call
 // CSF's interface nor open the console, but it can close a menu. Call once,
 // at kDataLoaded.
 void testRegisterCsfCommands();
 
-// Failed hook installs and lookups (Stats plan, G6a to G7), as the file
+// Failed hook installs and lookups (Stats plan, G6a to G8), as the file
 // kTestFailFile names asks for them, one per line; without the file, none. It
 // is read once, at plugin load. The test hooks themselves look addresses up
 // unchecked, so they still work with an ID forced missing.
@@ -88,8 +106,10 @@ void testRegisterCsfCommands();
 //   that size.
 // - "write <ID> <hex offset>", "write csf <hex RVA>": the call there cannot be
 //   written.
-// - "site <ID>": the damage call to hook in the function with that ID is not
-//   found.
+//   For "write <ID> 0" with the ID of a virtual table, its first function.
+// - "site <ID>": the damage or crit call to hook in the function with that ID is
+//   not found, or the function in the virtual table with that ID is not the
+//   game's.
 // - "skill-id": CSF skills' IDs cannot be read.
 
 // The Address Library file to check in place of `real`.

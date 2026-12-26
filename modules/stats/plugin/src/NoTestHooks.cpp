@@ -4,6 +4,7 @@
 
 #include "tom/stats/core/kept_record.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace tom::stats
@@ -32,6 +33,21 @@ void testLogHit(const RE::HitData& /*hit*/) {}
 void testLogEffect(const RE::ActiveEffect& /*effect*/, bool /*poison*/) {}
 
 void testLogDamage(RE::Actor& /*actor*/, const RE::Actor* /*source*/, const RedirectedDamage& /*damage*/) {}
+
+void testLogWeaponCrit(const RE::Actor& /*attacker*/, const RE::Actor* /*target*/,
+	const RE::TESObjectWEAP* /*weapon*/, const WeaponCrit& /*crit*/)
+{}
+
+void testLogSpellCrit(const RE::ActiveEffect& /*effect*/, const RE::Actor& /*caster*/,
+	const RE::TESObjectREFR* /*target*/, const SpellCrit& /*crit*/)
+{}
+
+void testHookCritRoll(const AddressLookup& /*ids*/) {}
+
+std::size_t testTrampolineSize()
+{
+	return 0;
+}
 
 void testRegisterCsfCommands() {}
 
