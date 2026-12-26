@@ -34,6 +34,12 @@ namespace
 	return n >= 1;
 }
 
+// The rule of ST-13 for the crit chance cap.
+[[nodiscard]] bool isValidPercent(double percent)
+{
+	return percent >= 0.0 && percent <= 100.0;
+}
+
 // The settings' value, or the built-in default if it is not valid.
 template <typename T, typename Valid>
 [[nodiscard]] T validOrDefault(T value, T fallback, Valid valid)
@@ -62,7 +68,8 @@ StatsService::StatsService(const Settings& settings, Tables tables, ActorId play
 	initialR_(r_),
 	n_(validOrDefault(settings.advanceInterval, Settings{}.advanceInterval, isValidN)),
 	freePointsPerLevelUp_(validOrDefault(settings.freePointsPerLevelUp, Settings{}.freePointsPerLevelUp,
-		[](std::int32_t points) { return points >= 0; }))
+		[](std::int32_t points) { return points >= 0; })),
+	critChanceCap_(validOrDefault(settings.critChanceCap, Settings{}.critChanceCap, isValidPercent))
 {
 	rebuildActiveTable();
 }

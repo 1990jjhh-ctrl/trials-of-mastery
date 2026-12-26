@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -124,6 +125,14 @@ TEST_CASE("a dormant stat adds no crit chance", "[stats_service][crit][dormant]"
 	CHECK(stats.critChance(kPlayer, CritKind::Physical) == 5.0);
 	REQUIRE(stats.registerStat(kLuck));
 	CHECK(stats.critChance(kPlayer, CritKind::Physical) == 7.5);
+}
+
+TEST_CASE("the crit chance cap comes from the settings, or is the default if not valid", "[stats_service][crit]")
+{
+	CHECK(service().critChanceCap() == 80.0);
+	CHECK(service(tom::stats::Settings{ .critChanceCap = 50.0 }).critChanceCap() == 50.0);
+	CHECK(service(tom::stats::Settings{ .critChanceCap = 100.5 }).critChanceCap() == 80.0);
+	CHECK(service(tom::stats::Settings{ .critChanceCap = std::numeric_limits<double>::quiet_NaN() }).critChanceCap() == 80.0);
 }
 
 TEST_CASE("the spell crit multiplier is the highest of the active stats", "[stats_service][crit][dormant]")

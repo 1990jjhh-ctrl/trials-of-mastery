@@ -101,6 +101,17 @@ std::optional<double> parseCostGrowth(std::string_view text)
 	return value;
 }
 
+// ST-13: a chance in percent.
+std::optional<double> parsePercent(std::string_view text)
+{
+	const auto value = parseNumber<double>(text);
+	// The negated comparison also rejects NaN.
+	if (!value || !(*value >= 0.0 && *value <= 100.0)) {
+		return std::nullopt;
+	}
+	return value;
+}
+
 // In parentheses: SimpleIni.h includes windows.h, whose max macro would
 // break the call on Windows.
 constexpr std::int64_t kInt32Max = (std::numeric_limits<std::int32_t>::max)();
@@ -133,6 +144,7 @@ SettingsResult loadSettings(std::string_view text)
 	reader.readInteger("StatBox", "Key", settings.statBoxKey, kFirstKeyboardKey, kLastKeyboardKey);
 	reader.readInteger("StatBox", "GamepadButton", settings.statBoxGamepadButton, kFirstGamepadButton, kLastGamepadButton);
 	reader.readInteger("StatBox", "LinesPerPage", settings.statBoxLinesPerPage, kMinLinesPerPage, kInt32Max);
+	reader.read("Effects", "CritChanceCap", settings.critChanceCap, parsePercent, "a number from 0 to 100");
 	reader.read("Compatibility", "AllowIncompatibleMods", settings.allowIncompatibleMods, parseBool, "true or false");
 	return result;
 }

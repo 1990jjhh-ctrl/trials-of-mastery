@@ -26,6 +26,7 @@ struct Settings
 	// the core stats' overview, a placeholder until spike S2 of the Stats plan
 	// measures how many lines the box shows.
 	std::int32_t statBoxLinesPerPage = 15;
+	double       critChanceCap = 80.0;           // ST-13, in percent, from 0 to 100
 	bool         allowIncompatibleMods = false;  // the override of ST-28
 
 	bool operator==(const Settings&) const = default;
