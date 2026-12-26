@@ -4,11 +4,11 @@
 // (ST-12, ST-17; Stats plan, G6): the factor on the XP of a skill use, and
 // telling that XP apart from a whole level granted at once.
 
+#include "tom/stats/core/call_mark.h"
 #include "tom/stats/core/stats_service.h"
 
 #include <optional>
 #include <string_view>
-#include <utility>
 
 namespace tom::stats
 {
@@ -41,36 +41,9 @@ struct SkillUseFactor
 // same code; only the use's caller is marked.
 //
 // The XP is computed once per call, before the game levels the skill up and
-// tells other code about it. So take() clears the mark: a whole level that
-// such code grants inside the use's call is not taken for the use. A scope
-// puts the mark of the call around it back when it ends, however it ends and
-// whether its mark was taken or not.
-//
-// Not thread-safe: keep one per thread.
+// tells other code about it, so a whole level that such code grants inside the
+// use's call comes after take() and is not taken for the use.
 template <class Skill>
-class SkillUseMark
-{
-public:
-	// Marks the call of one use, or with nullopt, one that is no use.
-	class Scope
-	{
-	public:
-		Scope(SkillUseMark& mark, std::optional<Skill> use) :
-			mark_(mark), outer_(std::exchange(mark.use_, use)) {}
-		Scope(const Scope&) = delete;
-		Scope& operator=(const Scope&) = delete;
-		~Scope() { mark_.use_ = outer_; }
-
-	private:
-		SkillUseMark&        mark_;
-		std::optional<Skill> outer_;
-	};
-
-	// The skill of the marked use, whose mark ends here; nullopt without one.
-	[[nodiscard]] std::optional<Skill> take() { return std::exchange(use_, std::nullopt); }
-
-private:
-	std::optional<Skill> use_;
-};
+using SkillUseMark = CallMark<Skill>;
 
 }
