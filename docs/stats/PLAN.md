@@ -1233,10 +1233,10 @@ Not covered:
   - G3: in `applyAvDeltas()` (AvApplier.cpp), `RE::TESForm::LookupByID()`, `RE::ActorValueList::LookupActorValueByName()` and `RE::Actor::GetActorValueModifier()`. G4's training reaches them too, as does every later task that applies AvDeltas.
 - **Interfaces:**
   - Uses G6a's `AddressLookup` ([HookSites.h](../../modules/stats/plugin/src/HookSites.h)) to check the IDs before the first call that would look them up, as G6a's installs do, and G6a's failure file to force failures in the test build.
+  - Checks the IDs of `RE::PlayerCharacter::GetSingleton()` and `RE::TESForm::LookupByID()` before the module reads a save and before anything is installed, so that nothing is half on. What is off when one is missing is in [§8](PRD.md#8-constraints) (user decision, 2026-12-26).
   - Takes the follow-ups of #71 that name it ([G6a](#g6a-failed-hook-installs-are-only-logged), follow-ups).
 - **Open technical points**, not user decisions. The task decides each with evidence and reports it in its pull request; it raises with the user what D9 and §8 do not settle:
   - What is off when each lookup fails. Without the data handler the configuration cannot load, so the session runs without stats ([§8](PRD.md#8-constraints)). An AvDelta that cannot be applied is logged and skipped, and the service keeps its contribution (D9, extended to G3). For race-change sinks that cannot be registered, see [ST-3](PRD.md#71-stats).
-  - The IDs of `RE::PlayerCharacter::GetSingleton()` and `RE::TESForm::LookupByID()`: what is off when they are missing is in [§8](PRD.md#8-constraints) (user decision, 2026-12-26). They are checked before the module reads a save and before anything is installed, so that nothing is half on.
   - Whether the IDs of `applyAvDeltas()`, which runs often, are checked once at install or at each call.
 - **Verification:**
   - `unit`: for the logic that moves to the core.
