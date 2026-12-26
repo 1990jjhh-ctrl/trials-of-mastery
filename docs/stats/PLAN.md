@@ -1075,6 +1075,51 @@ Not covered:
 - **ConsoleUtil's custom commands in the real console:** a manual check for the user. The plan's `cgf` console command is not in Skyrim SE, so A2 needs another console route; this is one option.
 - **A clean `.pex` for release:** the header's user name, host name and time stay in every build (privacy).
 
+#### S10 result
+
+Run on 2026-12-26 on 1.7.104 with skyrim-acrobatics-ng in the test install, through the skyrim-mcp bridge in `qasmoke`, the breath part in the Sea of Ghosts (`PilgrimsTrenchExterior`). **Fall damage can be scaled at one site for the player and NPCs, after the perks and before the difficulty; the breath time can be scaled per actor at the rate it counts down; and END's resistance to poison needs no hook.** The prototype is `modules/stats/plugin/src/EndEffectsSpike.cpp` and `.h` on the local branch `stats/s10-end-effects-spike` (ddaf2b4, installed by 244b887). Below, *read* means in the exe, the ESMs or a DLL of 1.7.104 (Address Library IDs are AE), *seen* means in the game.
+
+How the game computes the three (*read*):
+
+- **Fall damage:** 38273 (actor, distance, factor on the free height) computes `((distance − min × factor) × mult)^exponent`, with `fJumpFallHeightMin`, `Mult` and `Exponent` 600, 0.1 and 1.45 for the player and the `NPC` variants 450, 0.1 and 1.65, then runs the perk entry Mod Fall Damage (0x3A) at +0xAC (target 23526). It has two callers: the landing, 37998 (+0xAB; `DoDamage` at +0xC7 with `dontAdjustDifficulty` true), and the ragdoll, 37336 (+0x35, with the free height × 0.25; `DoDamage` at +0x53 with the normal difficulty).
+- **skyrim-acrobatics-ng** patches 38273+0x6, 37998+0xB0 and 37336+0x3A; all three were seen as jumps at install.
+- **Breath:** `Actor::Update` (37348) counts the seconds left in `HighProcessData::breathTimer` (+0x324), full at `fActorSwimBreathBase` 10 + 50 × `fActorSwimBreathMult` 0.2 = 20 s, from 87.5 % submerged. Without breath, the player takes `fActorSwimBreathDamage` 0.08 × base Health per second; NPCs take none. The countdown step goes through the only call of 39351 in 37348, at +0x817; the full time is set through 26479 at 37348+0x6B7.
+- **Resistance to poison:** `CheckResistance` (38737, slot 0xA of 208048 and of 207894) reads actor value 40 (`PoisonResist`), capped by `fPlayerMaxResistance` 85 for the player only.
+
+Evidence (plugin log, console). The fall and breath factors were set by the spike, not by stats. `PoisonResist` came from END modifiers of 10, 30 and −10 through the merged stats code, C5b's plain actor-value effect, with a test curve of 5 per point (`s10-poison.json`); the spike only logged `CheckResistance`. So the resistance rows show that C5b's effect works without a hook.
+
+| Check | Result |
+| --- | --- |
+| Player, landing at Adept | 100.198 without a factor; 100.194 → 50.097 at ×0.5 and → 120.233 at ×1.2, Health falling by that much. |
+| Cushioned (perk) | 36.801 → 18.401 after the perk → 9.200 at ×0.5: the perks come first. |
+| Difficulty | Legendary: 49.909 at ×0.5, logged damage 49.90877, unchanged. Novice: 53.268, logged damage 26.633842, halved. The Health changes agree. So the factor applies before the difficulty; a landing passes `dontAdjustDifficulty` true, so Legendary does not raise it, while Novice still halves it. The ragdoll takes the normal difficulty (read only). |
+| Lethal fall | At 100 Health, 113.254 → 56.627 at ×0.5, 43.373 left. The control without a factor, 187.501 at 100 Health, took Health to −87.501; the log line right after it still says `dead false -> false`, and the death itself was not watched before the run was stopped. |
+| NPC | Landing: 236.970 → 118.485 at ×0.5 for one bandit, 749.968 unchanged for another without a factor at the same time. Ragdoll: 1598.748 → 799.374. |
+| skyrim-acrobatics-ng | Its Safe Fall and the factor multiply: 24.124 → 12.062. With its Graceful, no damage arrives. |
+| Breath, player | 20.00 s without a factor, then about 80 damage per second at 1000 base Health; 40.00 s at ×2 and 10.00 s at ×0.5 (the time the game counted); ×2 set after about 10.4 s gave 29.58 s in all. The fallback at 26479 gave 40.00 and 10.00 s at the start of the dive; a change under water had no effect until the actor was up. `WaterBreathing` 1 stops the count and refills it; for an Argonian, no count began in about 10 s. |
+| Breath, save | The save stores the seconds left, which was not expected from the code: saved with about 9.9 s left, the load gave 9.85 s, and the same save gave 9.85 s again after the breath had been refilled to 20 s. |
+| Breath, NPC | At ×1 a bandit came up after 16.3 s with 3.66 s left. At ×2 it was moved to the player's depth once at the start and then left alone; it used up its breath after 39.95 s without coming up. After that it was moved back to the player five times within about 12 s, so part of its time without breath was held by the console. Its Health, set to 1000 just after the breath ran out, was still 1000 at the end (console, not log). That it stayed down was seen once; the cause is not known. |
+| Resistance, player | Chaurus bite, 7 per second for 7 s: magnitude × 1 at `PoisonResist` 0, × 0.5 at 50, × 0.15 at 150 (the cap of 85), × 1.5 at −50; that is 49.00, 24.50, 7.35 and 73.50 damage, summed from the logged damage of the 419 ticks of each cast. |
+| Resistance, NPC | × 1 at 0, × 0.5 at 50 (49.00 and 24.50 damage, summed from the logged damage), × 0 at 150. Three spits, ordinary spells (001093B2, 0006F6FE, 000434DD), also × 0.5 at 50. |
+| Permanent modifier | The stats code wrote `PoisonResist` through the permanent modifier; 50 stayed 50 after a save and a load, not doubled. |
+| Threads | The player's breath on the main thread (376), NPCs' breath and all falls on worker threads, the resistance on both (assumption 15). |
+
+Our recommendations, not user decisions:
+
+- **G7a:** replace the perk entry call at 38273+0xAC, one site for the landing and the ragdoll, after the perks and before the difficulty, and multiply its result by `1 − mitigation`, never below 0. A design alternative, not built (our choice): the two calls of 38273 (37998+0xAB, 37336+0x35).
+- **G7b:** replace the call of 39351 at 37348+0x817 and, while the seconds fall, write `max(0, before − (before − value) / factor)` with `factor = 1 + breath`, as the spike does: a factor below 1 enlarges the step, which could otherwise go below 0. For patched curves, the factor has a floor of 0.1, that is 2 s of breath (our choice). Since the save stores the seconds left, the rate hook keeps the stored value in the game's own range of 0 to 20 s (our conclusion). A design alternative, not built (our choice): the full time at 37348+0x6B7, which stores more than 20 s and ignores a change under water until the actor is up.
+- **Resistance to poison:** no hook. `PoisonResist` stays a plain actor-value effect (C5b, merged).
+
+The lookups of all three must be safe from any thread.
+
+Not covered:
+
+- **1.6.x:** only 1.7.104 was run.
+- **The death after a lethal fall:** see above.
+- **Why the bandit stayed down at ×2:** seen once.
+
+Follow-up, unassigned, our note: the test build logged once per load `Actor FF000F6E has no race in this game; it keeps its saved race` for a placed bandit whose cell was not loaded; back in that cell, it had its END modifier again. This is existing code, not S10; its cause is not shown.
+
 ### Phase 4: Game layer (`modules/stats/plugin/`)
 
 #### G1 Configuration loading in game
