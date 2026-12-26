@@ -1343,6 +1343,7 @@ Not covered:
     - The area effects of an explosion have the left hand as their casting source, whichever hand cast the spell, so the source alone does not tell a hand cast from an area effect (`isCastFromHand()`). Read in the code, not seen: only a direct Fireball hit was seen.
     - A weapon with a template took its crit multiplier from the template in game, not from its record: inferred from two weapons in run 1, not read ([G8.md, Observed](../../modules/stats/tests/ingame/G8.md#observed)). A check for x0 needs a weapon without a template.
   - Our choices, not user decisions: if another plugin already replaced one of the five hooked functions, spell crits stay off for the session and the log names its DLL. The others are listed in #79's description, "Choices of ours", except that damage to the caster's own Health never rolls, which is now the user's decision (ST-13).
+- **Follow-ups** (from the review of #79; optional, no task of their own; our notes): the long line in `critOf()` ([CritChance.cpp](../../modules/stats/plugin/src/CritChance.cpp)); the wrapping of comments in [main.cpp](../../modules/stats/plugin/src/main.cpp) and [TestHooks.h](../../modules/stats/plugin/src/TestHooks.h).
 
 #### G9 Action training hooks
 
