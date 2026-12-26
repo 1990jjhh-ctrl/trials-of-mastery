@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <string>
 #include <utility>
@@ -385,6 +386,46 @@ TEST_CASE("only a named effect sets its curve input, as relative or absolute", "
 	CHECK(rejection(Table::Stats, "STR", effect({ { "named", "MagicDamage" }, { "input", "total" }, { "curve", kLinear } })) == "/STR/effects/E/input: must be 'relative' or 'absolute'");
 	CHECK(rejection(Table::Stats, "STR", effect({ { "named", "MagicDamage" }, { "input", 1 }, { "curve", kLinear } })) == "/STR/effects/E/input: must be a non-empty text");
 	CHECK(rejection(Table::Stats, "STR", effect({ { "actorValue", "Health" }, { "input", "absolute" }, { "curve", kLinear } })) == "/STR/effects/E/input: is only allowed on a named effect");
+}
+
+TEST_CASE("a magic crit effect may set its crit multiplier", "[tables]")
+{
+	auto stats = coreStats();
+	stats["DEX"]["effects"]["With"] = { { "named", "CritChanceMagic" }, { "curve", kLinear }, { "critMultiplier", 1.5 } };
+	stats["DEX"]["effects"]["Lowest"] = { { "named", "CritChanceMagic" }, { "curve", kLinear }, { "critMultiplier", 1 } };
+	stats["DEX"]["effects"]["Without"] = { { "named", "CritChanceMagic" }, { "curve", kLinear } };
+	auto tables = minimal();
+	tables.stats = merge(Table::Stats, { { "_default.json", stats } });
+
+	const auto result = buildTables(tables);
+
+	REQUIRE(result);
+	const auto& effects = result->stats.at(StatId{ "DEX" }).effects;
+	CHECK(effects.at("With").critMultiplier == 1.5);
+	CHECK(effects.at("Lowest").critMultiplier == 1.0);
+	CHECK_FALSE(effects.at("Without").critMultiplier);
+}
+
+TEST_CASE("a crit multiplier is a finite number from 1 on a magic crit effect only", "[tables][validator]")
+{
+	const auto rejected = [](const json& target, const json& multiplier) {
+		json effect = { { "curve", kLinear }, { "critMultiplier", multiplier } };
+		effect.update(target);
+		return rejection(Table::Stats, "STR", { { "base", 10 }, { "effects", { { "E", effect } } } });
+	};
+	const json magic = { { "named", "CritChanceMagic" } };
+
+	CHECK(rejected(magic, 1.5).empty());
+	CHECK(rejected(magic, 0.99) == "/STR/effects/E/critMultiplier: must be a number from 1 to inf");
+	CHECK(rejected(magic, -2) == "/STR/effects/E/critMultiplier: must be a number from 1 to inf");
+	CHECK(rejected(magic, "2") == "/STR/effects/E/critMultiplier: must be a number");
+	CHECK(rejected(magic, std::numeric_limits<double>::infinity()) == "/STR/effects/E/critMultiplier: must be a number");
+	CHECK(rejected(magic, std::numeric_limits<double>::quiet_NaN()) == "/STR/effects/E/critMultiplier: must be a number");
+
+	const std::string onlyMagic = "/STR/effects/E/critMultiplier: is only allowed on the named effect CritChanceMagic";
+	CHECK(rejected({ { "named", "CritChancePhysical" } }, 1.5) == onlyMagic);
+	CHECK(rejected({ { "named", "MagicDamage" } }, 1.5) == onlyMagic);
+	CHECK(rejected({ { "actorValue", "Health" } }, 1.5) == onlyMagic);
 }
 
 TEST_CASE("unknown keys are rejected; _todo must be text", "[tables][validator]")

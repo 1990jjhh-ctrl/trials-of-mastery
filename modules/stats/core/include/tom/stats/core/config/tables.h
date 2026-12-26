@@ -62,6 +62,9 @@ struct Effect
 	std::variant<ActorValueTarget, NamedEffect> target;
 	Curve                                       curve;
 	CurveInput                                  input = CurveInput::Relative;
+	// The factor of a magic crit on the effect's Health damage (ST-13), finite
+	// and at least 1. Only a CritChanceMagic effect may set it.
+	std::optional<double> critMultiplier = std::nullopt;
 };
 
 // ST-3, ST-9, ST-21, ST-24. When the entry names no group, a namespaced stat

@@ -178,6 +178,15 @@ TEST_CASE("the schemas reject what the entry validators reject", "[tables][data]
 	CHECK_FALSE(rejects("actions", { { "Fish:Catch", json::object() } }));
 	CHECK_FALSE(rejects("stats", { { "STR", { { "base", 10.0 }, { "raceAdjustments", { { "NordRace", 1 } } } } } }));
 	CHECK_FALSE(rejects("stats", { { "DEX", { { "effects", { { "CritChanceMagic", { { "input", "absolute" } } } } } } } }));
+	const auto withMultiplier = [](const char* stat, const char* effect, const json& multiplier) {
+		return json{ { stat, { { "effects", { { effect, { { "critMultiplier", multiplier } } } } } } } };
+	};
+	CHECK(rejects("stats", withMultiplier("DEX", "CritChanceMagic", 0.99)));
+	CHECK(rejects("stats", withMultiplier("DEX", "CritChanceMagic", "2")));
+	CHECK(rejects("stats", withMultiplier("DEX", "CritChancePhysical", 1.5)));
+	CHECK(rejects("stats", withMultiplier("WIS", "MagicDamage", 1.5)));
+	CHECK(rejects("stats", withMultiplier("STR", "CarryCapacity", 1.5)));
+	CHECK_FALSE(rejects("stats", withMultiplier("DEX", "CritChanceMagic", 1.5)));
 	for (const auto* name : { "FallDamageMitigation", "BreathDuration", "SneakReveal" }) {
 		INFO(name);
 		CHECK_FALSE(rejects("stats", { { "WIS", { { "effects", { { "MagicDamage", { { "named", name } } } } } } } }));

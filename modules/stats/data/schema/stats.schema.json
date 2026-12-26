@@ -80,11 +80,20 @@
           "description": "The curve's input (ST-9): \"relative\" is the effective stat minus the default base, \"absolute\" the effective stat. Without it, relative.",
           "enum": ["relative", "absolute"]
         },
+        "critMultiplier": {
+          "description": "The factor of a magic crit on the effect's Health damage (ST-13), only on CritChanceMagic. When several stats set one, the highest counts; without any it is 1.",
+          "type": "number",
+          "minimum": 1
+        },
         "curve": { "$ref": "common.schema.json#/$defs/curve" },
         "_todo": { "$ref": "common.schema.json#/$defs/todo" }
       },
       "required": ["named", "curve"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        { "properties": { "named": { "const": "CritChanceMagic" } } },
+        { "properties": { "critMultiplier": false } }
+      ]
     }
   }
 }

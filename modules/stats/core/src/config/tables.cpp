@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <format>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -38,7 +39,7 @@ constexpr std::array<std::string_view, 8> kNamedEffectNames{ "CritChancePhysical
 	"DamageRedirection", "MagicDamage", "FallDamageMitigation", "BreathDuration", "SneakReveal" };
 
 constexpr std::array<std::string_view, 6> kStatKeys{ "group", "displayName", "shortName", "base", "raceAdjustments", "effects" };
-constexpr std::array<std::string_view, 4> kEffectKeys{ "actorValue", "named", "input", "curve" };
+constexpr std::array<std::string_view, 5> kEffectKeys{ "actorValue", "named", "input", "curve", "critMultiplier" };
 constexpr std::array<std::string_view, 3> kSkillKeys{ "primary", "secondary", "primaryShare" };
 constexpr std::array<std::string_view, 2> kActionKeys{ "check", "training" };
 constexpr std::array<std::string_view, 3> kCheckKeys{ "stats", "skills", "result" };
@@ -148,6 +149,18 @@ std::optional<CurveInput> curveInput(TableReader& reader, const json& effect, co
 	return std::nullopt;
 }
 
+// The factor of a magic crit (ST-13), or nullopt when the effect sets none.
+// Only CritChanceMagic may set it.
+std::optional<double> critMultiplier(TableReader& reader, const json& effect, const Pointer& path, bool magicCrit)
+{
+	const auto* multiplier = reader.field(effect, path, "critMultiplier", false);
+	if (multiplier != nullptr && !magicCrit) {
+		reader.fail(path / "critMultiplier", "is only allowed on the named effect CritChanceMagic");
+		return std::nullopt;
+	}
+	return reader.number(multiplier, path / "critMultiplier", 1.0, std::numeric_limits<double>::infinity());
+}
+
 std::optional<Effect> readEffect(TableReader& reader, const json& value, const Pointer& path)
 {
 	if (!reader.expectObject(value, path)) {
@@ -163,7 +176,9 @@ std::optional<Effect> readEffect(TableReader& reader, const json& value, const P
 	if (!input) {
 		return std::nullopt;
 	}
-	return Effect{ std::move(*target), *curve, *input };
+	const auto* named = std::get_if<NamedEffect>(&*target);
+	const auto  multiplier = critMultiplier(reader, value, path, named != nullptr && *named == NamedEffect::CritChanceMagic);
+	return Effect{ std::move(*target), *curve, *input, multiplier };
 }
 
 std::map<std::string, Effect> readEffects(TableReader& reader, const json* value, const Pointer& path)
