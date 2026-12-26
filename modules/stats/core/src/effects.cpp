@@ -118,6 +118,21 @@ double damageRedirectionShare(const ActorStats& actor, const StatsTable& stats)
 	return namedEffectValue(actor, stats, NamedEffect::DamageRedirection);
 }
 
+double fallDamageMitigation(const ActorStats& actor, const StatsTable& stats)
+{
+	return namedEffectValue(actor, stats, NamedEffect::FallDamageMitigation);
+}
+
+double breathDuration(const ActorStats& actor, const StatsTable& stats)
+{
+	return namedEffectValue(actor, stats, NamedEffect::BreathDuration);
+}
+
+double sneakRevealRange(const ActorStats& actor, const StatsTable& stats)
+{
+	return namedEffectValue(actor, stats, NamedEffect::SneakReveal);
+}
+
 double learningBonus(const ActorStats& actor, const StatsTable& stats)
 {
 	const double bonus = namedEffectValue(actor, stats, NamedEffect::LearningSpeed);

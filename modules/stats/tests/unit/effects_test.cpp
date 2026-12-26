@@ -23,6 +23,7 @@ using tom::stats::AsymptoticCurve;
 using tom::stats::avContribution;
 using tom::stats::AvDelta;
 using tom::stats::baseCritChance;
+using tom::stats::breathDuration;
 using tom::stats::ContributionLedger;
 using tom::stats::critChance;
 using tom::stats::CritKind;
@@ -32,6 +33,7 @@ using tom::stats::CurveInput;
 using tom::stats::damageRedirectionShare;
 using tom::stats::Effect;
 using tom::stats::evaluate;
+using tom::stats::fallDamageMitigation;
 using tom::stats::initStat;
 using tom::stats::learningBonus;
 using tom::stats::LinearCurve;
@@ -41,6 +43,7 @@ using tom::stats::PowerCurve;
 using tom::stats::RedirectSplit;
 using tom::stats::removeBaseAdjustment;
 using tom::stats::setBaseAdjustment;
+using tom::stats::sneakRevealRange;
 using tom::stats::splitDamage;
 using tom::stats::StatEntry;
 using tom::stats::StatId;
@@ -377,6 +380,27 @@ TEST_CASE("the damage redirection share adds up the stats that list it", "[effec
 
 	table[kCon].effects["DamageRedirection"] = namedEffect(NamedEffect::DamageRedirection, 0.01, CurveInput::Absolute);
 	CHECK_THAT(damageRedirectionShare(actor, table), WithinRel(fromEnd + 0.1));
+}
+
+TEST_CASE("fall damage mitigation, breath duration and sneak reveal range each add up their own effect", "[effects][named]")
+{
+	StatsTable table;
+	table[kInt].effects["Fall"] = namedEffect(NamedEffect::FallDamageMitigation, 1.0);
+	table[kInt].effects["Breath"] = namedEffect(NamedEffect::BreathDuration, 2.0);
+	table[kInt].effects["Reveal"] = namedEffect(NamedEffect::SneakReveal, 4.0);
+	table[kPer].effects["Fall"] = namedEffect(NamedEffect::FallDamageMitigation, 8.0);
+	table[kPer].effects["Breath"] = namedEffect(NamedEffect::BreathDuration, 16.0);
+	table[kPer].effects["Reveal"] = namedEffect(NamedEffect::SneakReveal, 32.0);
+
+	const ActorStats atDefaultBase = learner(0, 0);
+	CHECK(fallDamageMitigation(atDefaultBase, table) == 0.0);
+	CHECK(breathDuration(atDefaultBase, table) == 0.0);
+	CHECK(sneakRevealRange(atDefaultBase, table) == 0.0);
+
+	const ActorStats actor = learner(1, 2);
+	CHECK(fallDamageMitigation(actor, table) == 1.0 + 16.0);
+	CHECK(breathDuration(actor, table) == 2.0 + 32.0);
+	CHECK(sneakRevealRange(actor, table) == 4.0 + 64.0);
 }
 
 TEST_CASE("a learning curve above the cap still yields at most +200 %", "[effects][learning]")
