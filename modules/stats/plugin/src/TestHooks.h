@@ -17,7 +17,7 @@ class Actor;
 
 namespace tom::stats
 {
-// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G6a.md). Only a
+// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G6b.md). Only a
 // test build has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in
 // every other build they do nothing (NoTestHooks.cpp).
 
@@ -61,9 +61,10 @@ void testLogSkillXpGrant(const SkillXpAward& award);
 // at kDataLoaded.
 void testRegisterCsfCommands();
 
-// Failed hook installs (Stats plan, G6a), as the file kTestFailFile names
-// asks for them, one per line; without the file, none. It is read once, at
-// plugin load.
+// Failed hook installs and lookups (Stats plan, G6a and G6b), as the file
+// kTestFailFile names asks for them, one per line; without the file, none. It
+// is read once, at plugin load. The test hooks themselves look addresses up
+// unchecked, so they still work with an ID forced missing.
 //
 // - "library <file>": the plugin checks this file as the Address Library.
 // - "id <ID>": the Address Library has no such ID.

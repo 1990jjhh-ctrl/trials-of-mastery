@@ -4,6 +4,7 @@
 
 #include "AvApplier.h"
 #include "CsfSkills.h"
+#include "HookSites.h"
 #include "Service.h"
 
 #include "tom/stats/core/kept_record.h"
@@ -357,14 +358,27 @@ const Failures& failures()
 	return instance;
 }
 
-// The address of a call to fail, or 0 without CustomSkills.dll.
-std::uintptr_t callAddress(std::uint64_t id, std::uintptr_t offset)
+// The addresses of the calls to fail. A call by an ID the Address Library does
+// not have, or in CustomSkills.dll without that DLL, is logged and left out.
+std::set<std::uintptr_t> findCallsToFail()
 {
-	if (id != 0) {
-		return REL::ID{ id }.address() + offset;
+	std::set<std::uintptr_t> calls;
+	const auto&              writes = failures().writes;
+	if (writes.empty()) {
+		return calls;
 	}
-	const auto csf = reinterpret_cast<std::uintptr_t>(REX::W32::GetModuleHandleW(L"CustomSkills.dll"));
-	return csf != 0 ? csf + offset : 0;
+	const AddressLookup ids;
+	const auto          csf = reinterpret_cast<std::uintptr_t>(REX::W32::GetModuleHandleW(L"CustomSkills.dll"));
+	for (const auto& [id, offset] : writes) {
+		const auto begin = id != 0 ? ids.find(REL::ID{ id }).value_or(0) : csf;
+		if (begin == 0) {
+			SKSE::log::error("Test: no write to fail at {} + {:#x}: {}", id != 0 ? std::to_string(id) : "csf", offset,
+				id != 0 ? "the Address Library has no such ID" : "CustomSkills.dll is not loaded");
+			continue;
+		}
+		calls.insert(begin + offset);
+	}
+	return calls;
 }
 
 std::string keyed(const std::map<std::string, std::int32_t>& amounts)
@@ -510,8 +524,9 @@ std::optional<TrampolineMemory> testTrampolineMemory(std::string_view module, co
 
 bool testFailsWrite(std::uintptr_t call)
 {
-	return std::ranges::any_of(failures().writes,
-		[call](const auto& write) { return callAddress(write.first, write.second) == call; });
+	// Found at the first write, at kDataLoaded, when every plugin is loaded.
+	static const std::set<std::uintptr_t> calls = findCallsToFail();
+	return calls.contains(call);
 }
 
 bool testHidesSkillIds()
