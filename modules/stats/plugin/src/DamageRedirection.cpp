@@ -1,6 +1,7 @@
 #include "DamageRedirection.h"
 
 #include "Service.h"
+#include "TestHooks.h"
 
 #include "tom/stats/core/call_mark.h"
 #include "tom/stats/core/code_scan.h"
@@ -187,16 +188,18 @@ void healthCall(RE::Actor* actor, RE::ACTOR_VALUE_MODIFIER modifier, RE::ActorVa
 		damage = redirect(*actor, mark->kind, -delta);
 	}
 	g_changeActorValue(actor, modifier, value, -damage.toHealth, source);
+	testLogDamage(*actor, source, damage);
 }
 
 // Replaces ProcessHit's call of DoDamage, through a stub that passes the
 // HitData where the game passes dontAdjustDifficulty, which is false there.
-bool hitCall(RE::Actor* target, float damage, RE::Actor* attacker, const RE::HitData* /*hit*/)
+bool hitCall(RE::Actor* target, float damage, RE::Actor* attacker, const RE::HitData* hit)
 {
 	if (!g_installed) {
 		return g_doDamage(target, damage, attacker, false);
 	}
 	const DamageMark::Scope scope(t_damage, MarkedDamage{ .kind = DamageKind::Physical, .target = target });
+	testLogHit(*hit);
 	return g_doDamage(target, damage, attacker, false);
 }
 
@@ -209,6 +212,7 @@ bool magicCall(RE::Actor* target, float damage, RE::Actor* caster, const RE::Act
 	const bool              poison = isPoison(*effect);
 	const DamageMark::Scope scope(t_damage,
 		poison ? std::nullopt : std::optional{ MarkedDamage{ .kind = DamageKind::Magic, .target = target } });
+	testLogEffect(*effect, poison);
 	return g_doDamage(target, damage, caster, false);
 }
 
@@ -221,7 +225,7 @@ std::expected<std::uintptr_t, std::string> findSite(const AddressLookup& ids, co
 	if (!function || !target) {
 		return std::unexpected("the Address Library lacks its IDs");
 	}
-	const auto code = codeAt(*function, site.scanLength);
+	const auto code = testHidesSite(site.function.id()) ? std::span<const std::uint8_t>{} : codeAt(*function, site.scanLength);
 	const auto call = findCallAfter(code, *function, site.prefix, *target);
 	if (!call) {
 		return std::unexpected(std::format("{} ({}) was not found: {}", site.name, site.function.id(), call.error()));

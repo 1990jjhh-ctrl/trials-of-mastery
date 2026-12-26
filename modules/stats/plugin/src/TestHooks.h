@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DamageRedirection.h"
 #include "SkillXp.h"
 
 #include "tom/stats/core/skill_xp.h"
@@ -12,7 +13,9 @@
 
 namespace RE
 {
+class ActiveEffect;
 class Actor;
+class HitData;
 }
 
 namespace tom::stats
@@ -50,6 +53,14 @@ void testLogActorValues(std::string_view when, RE::Actor& actor);
 void testLogSkillXpUse(const SkillXpAward& award, const std::optional<SkillUseFactor>& factor, float added);
 void testLogSkillXpGrant(const SkillXpAward& award);
 
+// Log what the damage hooks (DamageRedirection.h) see. A hit and a magic effect
+// log what deals the damage, before the game's DoDamage; then each Health
+// change in DoDamage logs its split and what the actor has left, after the
+// change. Damage of no kind, such as a fall, logs only the change.
+void testLogHit(const RE::HitData& hit);
+void testLogEffect(const RE::ActiveEffect& effect, bool poison);
+void testLogDamage(RE::Actor& actor, const RE::Actor* source, const RedirectedDamage& damage);
+
 // When a menu closes, runs the commands of the file kTestCsfFile names
 // through the interface of Custom Skills Framework (CSF), once for each
 // change of the file: one per line, "advance <skill ID> <magnitude>" or
@@ -65,7 +76,7 @@ void testLogSkillXpGrant(const SkillXpAward& award);
 // at kDataLoaded.
 void testRegisterCsfCommands();
 
-// Failed hook installs and lookups (Stats plan, G6a and G6b), as the file
+// Failed hook installs and lookups (Stats plan, G6a to G7), as the file
 // kTestFailFile names asks for them, one per line; without the file, none. It
 // is read once, at plugin load. The test hooks themselves look addresses up
 // unchecked, so they still work with an ID forced missing.
@@ -77,6 +88,8 @@ void testRegisterCsfCommands();
 //   that size.
 // - "write <ID> <hex offset>", "write csf <hex RVA>": the call there cannot be
 //   written.
+// - "site <ID>": the damage call to hook in the function with that ID is not
+//   found.
 // - "skill-id": CSF skills' IDs cannot be read.
 
 // The Address Library file to check in place of `real`.
@@ -96,6 +109,9 @@ struct TrampolineMemory
 
 // Whether the write to the call at this address is left out.
 [[nodiscard]] bool testFailsWrite(std::uintptr_t call);
+
+// Whether the call to hook in the function with this ID is not found.
+[[nodiscard]] bool testHidesSite(std::uint64_t function);
 
 [[nodiscard]] bool testHidesSkillIds();
 }

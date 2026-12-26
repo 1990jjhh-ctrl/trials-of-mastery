@@ -32,7 +32,8 @@ enum class DamageKind
 
 [[nodiscard]] std::string_view damageKindText(DamageKind kind);
 
-// What became of one Health change in DoDamage.
+// What became of one Health change in DoDamage, for the test hooks
+// (TestHooks.h).
 struct RedirectedDamage
 {
 	std::optional<DamageKind> kind;              // nullopt: not marked, so not redirected

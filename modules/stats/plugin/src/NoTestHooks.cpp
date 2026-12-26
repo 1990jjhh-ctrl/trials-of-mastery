@@ -27,6 +27,12 @@ void testLogSkillXpUse(const SkillXpAward& /*award*/, const std::optional<SkillU
 
 void testLogSkillXpGrant(const SkillXpAward& /*award*/) {}
 
+void testLogHit(const RE::HitData& /*hit*/) {}
+
+void testLogEffect(const RE::ActiveEffect& /*effect*/, bool /*poison*/) {}
+
+void testLogDamage(RE::Actor& /*actor*/, const RE::Actor* /*source*/, const RedirectedDamage& /*damage*/) {}
+
 void testRegisterCsfCommands() {}
 
 std::filesystem::path testAddressLibrary(const std::filesystem::path& real)
@@ -45,6 +51,11 @@ std::optional<TrampolineMemory> testTrampolineMemory(std::string_view /*module*/
 }
 
 bool testFailsWrite(std::uintptr_t /*call*/)
+{
+	return false;
+}
+
+bool testHidesSite(std::uint64_t /*function*/)
 {
 	return false;
 }

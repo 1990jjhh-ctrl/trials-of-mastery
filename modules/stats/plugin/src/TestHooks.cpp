@@ -375,6 +375,7 @@ struct Failures
 {
 	std::optional<std::string>         library;
 	std::set<std::uint64_t>            ids;
+	std::set<std::uint64_t>            sites;        // by the ID of the function
 	std::map<std::string, std::string> trampolines;  // by module: none, far or a size
 	// Calls by an ID, or 0 for CustomSkills.dll, and an offset.
 	std::set<std::pair<std::uint64_t, std::uintptr_t>> writes;
@@ -405,6 +406,10 @@ bool addFailure(Failures& failures, const std::string& line)
 	const auto offset = numberIn<std::uintptr_t>(second, 16);
 	if (kind == "write" && id && offset) {
 		failures.writes.emplace(*id, *offset);
+		return true;
+	}
+	if (kind == "site" && id && *id != 0) {
+		failures.sites.insert(*id);
 		return true;
 	}
 	if (kind == "id" && id && *id != 0) {
@@ -456,6 +461,12 @@ std::set<std::uintptr_t> findCallsToFail()
 		calls.insert(begin + offset);
 	}
 	return calls;
+}
+
+// "00012FD0 \"Firebolt\"", or "none".
+std::string formText(const RE::TESForm* form)
+{
+	return form != nullptr ? std::format("{:08X} \"{}\"", form->GetFormID(), form->GetName()) : "none";
 }
 
 std::string keyed(const std::map<std::string, std::int32_t>& amounts)
@@ -547,6 +558,38 @@ void testLogSkillXpGrant(const SkillXpAward& award)
 		pathText(award.path), award.skill, REX::W32::GetCurrentThreadId(), award.before, award.after);
 }
 
+void testLogHit(const RE::HitData& hit)
+{
+	const auto  projectile = hit.sourceRef.get();
+	const auto* weapon = hit.weapon;
+	SKSE::log::info("Test damage: a hit, weapon {}, projectile {}, flags {:#x}, {} damage before the difficulty",
+		formText(weapon), formText(projectile ? projectile->GetBaseObject() : nullptr), hit.flags.underlying(),
+		hit.totalDamage);
+}
+
+void testLogEffect(const RE::ActiveEffect& effect, bool poison)
+{
+	SKSE::log::info("Test damage: a magic effect, {} of {}{}", formText(effect.GetBaseObject()), formText(effect.spell),
+		poison ? ", a poison" : "");
+}
+
+void testLogDamage(RE::Actor& actor, const RE::Actor* source, const RedirectedDamage& damage)
+{
+	std::string split = "not redirected";
+	if (damage.share) {
+		split = std::format("share {}, {} of {} from the pool", *damage.share, damage.fromPool, damage.available);
+	} else if (damage.kind) {
+		split = "no stats";
+	}
+	const auto* values = actor.AsActorValueOwner();
+	SKSE::log::info(
+		"Test damage: {}, {} -> {}, on thread {}: {} damage, {}, {} to Health; left: Health {}, Stamina {}, Magicka {}",
+		damage.kind ? damageKindText(*damage.kind) : "no kind", formText(source), formText(&actor),
+		REX::W32::GetCurrentThreadId(), damage.damage, split, damage.toHealth,
+		values->GetActorValue(RE::ActorValue::kHealth), values->GetActorValue(RE::ActorValue::kStamina),
+		values->GetActorValue(RE::ActorValue::kMagicka));
+}
+
 void testAfterLoad()
 {
 	applyTestChangeIfAsked();
@@ -604,6 +647,11 @@ bool testFailsWrite(std::uintptr_t call)
 	// Found at the first write, at kDataLoaded, when every plugin is loaded.
 	static const std::set<std::uintptr_t> calls = findCallsToFail();
 	return calls.contains(call);
+}
+
+bool testHidesSite(std::uint64_t function)
+{
+	return failures().sites.contains(function);
 }
 
 bool testHidesSkillIds()
