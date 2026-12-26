@@ -125,3 +125,24 @@ TEST_CASE("a dormant stat adds no crit chance", "[stats_service][crit][dormant]"
 	REQUIRE(stats.registerStat(kLuck));
 	CHECK(stats.critChance(kPlayer, CritKind::Physical) == 7.5);
 }
+
+TEST_CASE("the spell crit multiplier is the highest of the active stats", "[stats_service][crit][dormant]")
+{
+	const auto magicCrit = [](double multiplier) {
+		return tom::stats::Effect{ .target = tom::stats::NamedEffect::CritChanceMagic,
+			.curve = kCritCurve,
+			.input = tom::stats::CurveInput::Absolute,
+			.critMultiplier = multiplier };
+	};
+	CHECK(service().spellCritMultiplier() == 1.0);
+
+	tom::stats::Tables table = tables();
+	table.stats[kDex].effects["CritChanceMagic"] = magicCrit(1.5);
+	table.stats[kLuck].effects["CritChanceMagic"] = magicCrit(2.0);
+	StatsService stats({}, table, kPlayer);
+	stats.addDormantStat(kLuck);
+
+	CHECK(stats.spellCritMultiplier() == 1.5);
+	REQUIRE(stats.registerStat(kLuck));
+	CHECK(stats.spellCritMultiplier() == 2.0);
+}

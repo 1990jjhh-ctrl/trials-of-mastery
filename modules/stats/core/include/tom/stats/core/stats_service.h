@@ -221,10 +221,13 @@ public:
 	// Fails for an unknown actor and for a stat that is not active.
 	[[nodiscard]] std::expected<StatReading, Error> read(ActorId actor, const StatId& stat) const;
 
-	// The named effects of ST-11 and ST-12 from the active stats. Fail for an
-	// unknown actor.
+	// The named effects of ST-11, ST-12 and ST-13a from the active stats. Fail
+	// for an unknown actor.
 	[[nodiscard]] std::expected<double, Error> learningBonus(ActorId actor) const;
 	[[nodiscard]] std::expected<double, Error> damageRedirectionShare(ActorId actor) const;
+	[[nodiscard]] std::expected<double, Error> fallDamageMitigation(ActorId actor) const;
+	[[nodiscard]] std::expected<double, Error> breathDuration(ActorId actor) const;
+	[[nodiscard]] std::expected<double, Error> sneakRevealRange(ActorId actor) const;
 
 	// The changes below fail, and change nothing, for an unknown actor and
 	// for a stat that is not active. On success they return the AvDeltas of
@@ -329,6 +332,11 @@ public:
 	// a shift that sets or removes shifts changes only later calls. Fails for
 	// an unknown actor.
 	[[nodiscard]] std::expected<double, Error> critChance(ActorId actor, CritKind kind) const;
+
+	// The factor of a magic crit on the effect's Health damage (ST-13): the
+	// highest one the active stats set, or 1 when none does. It is the same
+	// for every actor.
+	[[nodiscard]] double spellCritMultiplier() const;
 
 	// Trains the player's stats for a skill reaching levelReached
 	// (ST-14, ST-16): addXp() of skillLevelUpXp() with the service's tables

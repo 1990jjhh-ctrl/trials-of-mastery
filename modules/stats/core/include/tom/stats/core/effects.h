@@ -1,6 +1,6 @@
 #pragma once
 
-// The effect math of ST-10 to ST-13. The game layer applies the results.
+// The effect math of ST-10 to ST-13a. The game layer applies the results.
 
 #include "tom/stats/core/actor_stats.h"
 #include "tom/stats/core/config/tables.h"
@@ -76,6 +76,16 @@ struct RedirectSplit
 // The share of damage taken that goes into a pool (ST-11), for splitDamage.
 [[nodiscard]] double damageRedirectionShare(const ActorStats& actor, const StatsTable& stats);
 
+// END's fall damage mitigation and breath duration (ST-11). What the values
+// mean in the game is open (OQ-11); each default entry's "_todo" in the stats
+// file names the unit it assumes.
+[[nodiscard]] double fallDamageMitigation(const ActorStats& actor, const StatsTable& stats);
+[[nodiscard]] double breathDuration(const ActorStats& actor, const StatsTable& stats);
+
+// The range within which sneaking NPCs are revealed to the player (ST-13a).
+// Its unit is open (OQ-12), as above.
+[[nodiscard]] double sneakRevealRange(const ActorStats& actor, const StatsTable& stats);
+
 // The limits of the stat bonus to skill XP (ST-12): -100 % and +200 %.
 inline constexpr double kLearningBonusFloor = -1.0;
 inline constexpr double kLearningBonusCap = 2.0;
@@ -95,6 +105,11 @@ enum class CritKind
 
 // The crit effect of that kind, from every stat that lists it (ST-13).
 [[nodiscard]] double baseCritChance(const ActorStats& actor, const StatsTable& stats, CritKind kind);
+
+// The factor of a magic crit on the effect's Health damage (ST-13): the highest
+// critMultiplier of the stats' effects, or 1 when none sets one. As for
+// updateContributions, the caller passes the active stats only.
+[[nodiscard]] double spellCritMultiplier(const StatsTable& stats);
 
 // A shift of the crit chance that another module registers (ST-13), e.g. the
 // luck module from LUC (LU-7). It gets the actor, the kind and the current

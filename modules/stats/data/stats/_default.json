@@ -129,6 +129,35 @@
           "c": 0.01
         },
         "_todo": "TODO(OQ-6): placeholder END redirection share"
+      },
+      "PoisonResistance": {
+        "actorValue": "PoisonResist",
+        "curve": {
+          "curve": "linear",
+          "a": 0.1,
+          "b": 0
+        },
+        "_todo": "TODO(OQ-11): placeholder END resistance to poison, assumed in percent points of PoisonResist"
+      },
+      "FallDamageMitigation": {
+        "named": "FallDamageMitigation",
+        "curve": {
+          "curve": "asymptotic",
+          "S": 0,
+          "E": 0.25,
+          "c": 0.01
+        },
+        "_todo": "TODO(OQ-11): placeholder fall damage mitigation, assumed as the fraction of the fall damage taken off (0.1 is 10 %)"
+      },
+      "BreathDuration": {
+        "named": "BreathDuration",
+        "curve": {
+          "curve": "asymptotic",
+          "S": 0,
+          "E": 0.5,
+          "c": 0.01
+        },
+        "_todo": "TODO(OQ-11): placeholder breath duration, assumed as the fraction added to the vanilla breath time (0.1 is 10 % longer)"
       }
     }
   },
@@ -209,7 +238,7 @@
           "E": 50,
           "c": 0.01
         },
-        "_todo": "TODO(OQ-2): placeholder coefficients of the default effects"
+        "_todo": "TODO(OQ-2): placeholder coefficients of the crit chance, which is in percent (5 is 5 %)"
       },
       "CritChanceMagic": {
         "named": "CritChanceMagic",
@@ -220,7 +249,8 @@
           "E": 50,
           "c": 0.01
         },
-        "_todo": "TODO(OQ-2): placeholder coefficients of the default effects"
+        "critMultiplier": 1,
+        "_todo": "TODO(OQ-2): placeholder coefficients of the crit chance, which is in percent (5 is 5 %), and placeholder critMultiplier, a factor on the Health damage of the spell"
       }
     }
   },
@@ -239,6 +269,16 @@
           "c": 0.02
         },
         "_todo": "TODO(OQ-4): placeholder learning-speed curve"
+      },
+      "SneakReveal": {
+        "named": "SneakReveal",
+        "curve": {
+          "curve": "asymptotic",
+          "S": 0,
+          "E": 2000,
+          "c": 0.01
+        },
+        "_todo": "TODO(OQ-12): placeholder sneak reveal range, assumed in game units"
       }
     }
   },

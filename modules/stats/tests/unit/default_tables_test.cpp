@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -29,12 +30,15 @@ using nlohmann::json;
 using tom::stats::ActorStats;
 using tom::stats::ActorValueTarget;
 using tom::stats::baseCritChance;
+using tom::stats::breathDuration;
 using tom::stats::buildTables;
+using tom::stats::ContributionLedger;
 using tom::stats::CritKind;
 using tom::stats::CurveInput;
 using tom::stats::Diagnostic;
 using tom::stats::entryValidator;
 using tom::stats::evaluate;
+using tom::stats::fallDamageMitigation;
 using tom::stats::folderName;
 using tom::stats::initStat;
 using tom::stats::MergedTables;
@@ -42,9 +46,11 @@ using tom::stats::MergeResult;
 using tom::stats::NamedEffect;
 using tom::stats::PluginInfo;
 using tom::stats::PluginQuery;
+using tom::stats::sneakRevealRange;
 using tom::stats::StatId;
 using tom::stats::Table;
 using tom::stats::Tables;
+using tom::stats::updateContributions;
 using tom::stats::test::SchemaValidator;
 
 namespace
@@ -172,6 +178,19 @@ TEST_CASE("the schemas reject what the entry validators reject", "[tables][data]
 	CHECK_FALSE(rejects("actions", { { "Fish:Catch", json::object() } }));
 	CHECK_FALSE(rejects("stats", { { "STR", { { "base", 10.0 }, { "raceAdjustments", { { "NordRace", 1 } } } } } }));
 	CHECK_FALSE(rejects("stats", { { "DEX", { { "effects", { { "CritChanceMagic", { { "input", "absolute" } } } } } } } }));
+	const auto withMultiplier = [](const char* stat, const char* effect, const json& multiplier) {
+		return json{ { stat, { { "effects", { { effect, { { "critMultiplier", multiplier } } } } } } } };
+	};
+	CHECK(rejects("stats", withMultiplier("DEX", "CritChanceMagic", 0.99)));
+	CHECK(rejects("stats", withMultiplier("DEX", "CritChanceMagic", "2")));
+	CHECK(rejects("stats", withMultiplier("DEX", "CritChancePhysical", 1.5)));
+	CHECK(rejects("stats", withMultiplier("WIS", "MagicDamage", 1.5)));
+	CHECK(rejects("stats", withMultiplier("STR", "CarryCapacity", 1.5)));
+	CHECK_FALSE(rejects("stats", withMultiplier("DEX", "CritChanceMagic", 1.5)));
+	for (const auto* name : { "FallDamageMitigation", "BreathDuration", "SneakReveal" }) {
+		INFO(name);
+		CHECK_FALSE(rejects("stats", { { "WIS", { { "effects", { { "MagicDamage", { { "named", name } } } } } } } }));
+	}
 }
 
 TEST_CASE("the validator throws on a schema keyword it does not know, also inside anyOf", "[tables][schema]")
@@ -304,6 +323,57 @@ TEST_CASE("the shipped pools come from CON, END and INT (ST-10)", "[tables][data
 	CHECK(drives("INT", "Magicka"));
 }
 
+TEST_CASE("the shipped END adds a smaller resistance to poison to CON's (ST-11)", "[tables][data]")
+{
+	const auto   tables = builtShipped();
+	const StatId con{ "CON" };
+	const StatId end{ "END" };
+	ActorStats   actor;
+	initStat(actor, con, 10);
+	initStat(actor, end, 10);
+	ContributionLedger ledger;
+	CHECK(updateContributions(ledger, actor, tables.stats).empty());
+
+	const auto resistanceAt = [&](std::int32_t conAbove, std::int32_t endAbove) {
+		actor.values[con].accumulated = conAbove;
+		actor.values[end].accumulated = endAbove;
+		(void)updateContributions(ledger, actor, tables.stats);
+		return ledger.contributions.at("PoisonResist");
+	};
+	const double fromCon = resistanceAt(10, 0);
+	const double fromEnd = resistanceAt(0, 10);
+
+	CHECK(fromEnd > 0.0);
+	CHECK(fromEnd < fromCon);
+	CHECK(resistanceAt(10, 10) == Approx(fromCon + fromEnd));
+}
+
+TEST_CASE("the shipped fall damage mitigation and breath duration grow with END from 0 at its default base (ST-11)", "[tables][data]")
+{
+	const auto   tables = builtShipped();
+	const StatId end{ "END" };
+	ActorStats   actor;
+	initStat(actor, end, 10);
+	CHECK(fallDamageMitigation(actor, tables.stats) == 0.0);
+	CHECK(breathDuration(actor, tables.stats) == 0.0);
+
+	actor.values[end].accumulated = 10;
+	CHECK(fallDamageMitigation(actor, tables.stats) > 0.0);
+	CHECK(breathDuration(actor, tables.stats) > 0.0);
+}
+
+TEST_CASE("the shipped sneak reveal range grows with PER from 0 at its default base (ST-13a)", "[tables][data]")
+{
+	const auto   tables = builtShipped();
+	const StatId per{ "PER" };
+	ActorStats   actor;
+	initStat(actor, per, 10);
+	CHECK(sneakRevealRange(actor, tables.stats) == 0.0);
+
+	actor.values[per].accumulated = 10;
+	CHECK(sneakRevealRange(actor, tables.stats) > 0.0);
+}
+
 TEST_CASE("the shipped crit effects follow the effective DEX (ST-13)", "[tables][data]")
 {
 	const auto  tables = builtShipped();
@@ -314,6 +384,9 @@ TEST_CASE("the shipped crit effects follow the effective DEX (ST-13)", "[tables]
 	REQUIRE(magic.target == std::variant<ActorValueTarget, NamedEffect>(NamedEffect::CritChanceMagic));
 	CHECK(physical.input == CurveInput::Absolute);
 	CHECK(magic.input == CurveInput::Absolute);
+	// Explicit, so a player finds the parameter in the file; 1 leaves the
+	// damage as it is.
+	CHECK(magic.critMultiplier == 1.0);
 
 	// DEX 12 on the shipped default base of 10: no reference is subtracted.
 	ActorStats actor;
@@ -369,5 +442,5 @@ TEST_CASE("the shipped placeholders are marked with their open question", "[tabl
 		markers.insert(placeholder.note.substr(0, placeholder.note.find(')') + 1));
 	}
 	CHECK(markers == std::set<std::string>{ "TODO(OQ-2)", "TODO(OQ-3)", "TODO(OQ-4)", "TODO(OQ-5)", "TODO(OQ-6)", "TODO(OQ-7)", "TODO(OQ-9)",
-						 "TODO(OQ-10)" });
+						 "TODO(OQ-10)", "TODO(OQ-11)", "TODO(OQ-12)" });
 }

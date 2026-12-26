@@ -118,6 +118,21 @@ double damageRedirectionShare(const ActorStats& actor, const StatsTable& stats)
 	return namedEffectValue(actor, stats, NamedEffect::DamageRedirection);
 }
 
+double fallDamageMitigation(const ActorStats& actor, const StatsTable& stats)
+{
+	return namedEffectValue(actor, stats, NamedEffect::FallDamageMitigation);
+}
+
+double breathDuration(const ActorStats& actor, const StatsTable& stats)
+{
+	return namedEffectValue(actor, stats, NamedEffect::BreathDuration);
+}
+
+double sneakRevealRange(const ActorStats& actor, const StatsTable& stats)
+{
+	return namedEffectValue(actor, stats, NamedEffect::SneakReveal);
+}
+
 double learningBonus(const ActorStats& actor, const StatsTable& stats)
 {
 	const double bonus = namedEffectValue(actor, stats, NamedEffect::LearningSpeed);
@@ -131,6 +146,17 @@ double baseCritChance(const ActorStats& actor, const StatsTable& stats, CritKind
 {
 	const NamedEffect effect = kind == CritKind::Physical ? NamedEffect::CritChancePhysical : NamedEffect::CritChanceMagic;
 	return namedEffectValue(actor, stats, effect);
+}
+
+double spellCritMultiplier(const StatsTable& stats)
+{
+	double highest = 1.0;
+	for (const auto& [id, entry] : stats) {
+		for (const auto& [name, effect] : entry.effects) {
+			highest = std::max(highest, effect.critMultiplier.value_or(1.0));
+		}
+	}
+	return highest;
 }
 
 bool CritShiftRegistry::set(const std::string& owner, CritShift shift)

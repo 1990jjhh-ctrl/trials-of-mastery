@@ -27,14 +27,17 @@ namespace tom::stats
 // namespaced stat without a group is in its namespace's group (ST-21).
 inline constexpr std::string_view kOtherGroup = "Other";
 
-// The named effects the module implements (ST-11 to ST-13).
+// The named effects the module implements (ST-11 to ST-13a).
 enum class NamedEffect
 {
-	CritChancePhysical,  // ST-13
-	CritChanceMagic,     // ST-13
-	LearningSpeed,       // ST-12
-	DamageRedirection,   // ST-11
-	MagicDamage,         // WIS, PRD §7.3
+	CritChancePhysical,    // ST-13
+	CritChanceMagic,       // ST-13
+	LearningSpeed,         // ST-12
+	DamageRedirection,     // ST-11
+	MagicDamage,           // WIS, PRD §7.3
+	FallDamageMitigation,  // ST-11
+	BreathDuration,        // ST-11
+	SneakReveal,           // ST-13a
 };
 
 // An effect on a game actor value (ST-10), named as the game names it. The
@@ -59,6 +62,9 @@ struct Effect
 	std::variant<ActorValueTarget, NamedEffect> target;
 	Curve                                       curve;
 	CurveInput                                  input = CurveInput::Relative;
+	// The factor of a magic crit on the effect's Health damage (ST-13), finite
+	// and at least 1. Only a CritChanceMagic effect may set it.
+	std::optional<double> critMultiplier = std::nullopt;
 };
 
 // ST-3, ST-9, ST-21, ST-24. When the entry names no group, a namespaced stat
