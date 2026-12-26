@@ -116,6 +116,25 @@ enum class CritKind
 // base crit chance and returns the amount to add.
 using CritShift = std::function<double(const ActorStats& actor, CritKind kind, double baseChance)>;
 
+// A term of the crit chance that is not a finite number, so it counts as 0.
+struct IgnoredCritTerm
+{
+	std::string owner;  // of the shift; empty for the base crit chance
+	double      value = 0.0;
+};
+
+// What the module adds to the crit chance and takes off it, in percent
+// (ST-13): the sums of the positive and of the negative terms among the base
+// crit chance and the shifts. Neither is negative. A sum of finite terms can
+// still be infinite.
+struct CritParts
+{
+	double bonus = 0.0;
+	double penalty = 0.0;
+	// The terms left out, for the log; empty, and so free, in the normal case.
+	std::vector<IgnoredCritTerm> ignored{};
+};
+
 // The crit shifts, one per owner key (ST-13, ST-26).
 class CritShiftRegistry
 {
@@ -130,6 +149,10 @@ public:
 	// The sum of all shifts, each called with the same base chance.
 	[[nodiscard]] double sum(const ActorStats& actor, CritKind kind, double baseChance) const;
 
+	// The shifts split into bonus and penalty, each called with the same base
+	// chance, which is not part of the result.
+	[[nodiscard]] CritParts parts(const ActorStats& actor, CritKind kind, double baseChance) const;
+
 private:
 	std::map<std::string, CritShift, std::less<>> shifts_;
 };
@@ -137,5 +160,26 @@ private:
 // baseCritChance plus the sum of the registered shifts (ST-13).
 [[nodiscard]] double critChance(const ActorStats& actor, const StatsTable& stats, const CritShiftRegistry& shifts,
 	CritKind kind);
+
+// The same terms split into bonus and penalty. The shifts get the base crit
+// chance as it counts: 0 when it is not finite, so a shift that scales it
+// stays finite.
+[[nodiscard]] CritParts critParts(const ActorStats& actor, const StatsTable& stats, const CritShiftRegistry& shifts,
+	CritKind kind);
+
+// What a weapon scales its crit chance by (ST-13): its crit chance multiplier
+// (CRDT % Mult), or 1 when that is negative, as the game reads it.
+[[nodiscard]] double weaponCritScale(double percentMultiplier);
+
+// The game's chance, in percent, from which on an attack is a sure crit.
+inline constexpr double kSureCrit = 100.0;
+
+// The total crit chance of an attack in percent (ST-13), from the one the game
+// computed without the module, 0 for a spell. A sure crit stays as it is.
+// Otherwise the bonus comes first, up to the cap or the game's own higher
+// chance, then the penalty comes off, down to 0. Both are scaled by the
+// weapon's crit scale, 1 for a spell. The result is finite unless the game's
+// chance is infinite; one that is not a number counts as 0.
+[[nodiscard]] double totalCritChance(double game, const CritParts& parts, double weaponScale, double cap);
 
 }

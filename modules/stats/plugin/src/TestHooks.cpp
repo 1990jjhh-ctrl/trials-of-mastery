@@ -7,11 +7,13 @@
 #include "HookSites.h"
 #include "Service.h"
 
+#include "tom/stats/core/code_scan.h"
 #include "tom/stats/core/kept_record.h"
 #include "tom/stats/core/stats_service.h"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <charconv>
 #include <cmath>
 #include <cstddef>
@@ -121,22 +123,23 @@ void applyTestChangeIfAsked()
 }
 
 // The verbs of kTestCsfFile.
-constexpr std::array<std::string_view, 7> kTestVerbs{ "advance", "increment", "modifier", "skillxp", "place", "npc",
-	"difficulty" };
+constexpr std::array<std::string_view, 8> kTestVerbs{ "advance", "increment", "modifier", "skillxp", "place", "npc",
+	"difficulty", "critshift" };
 
 // One line of kTestCsfFile; `skill` is the stat for "modifier", a form ID for
-// "place" and "npc", and "player" for "difficulty".
+// "place" and "npc", "player" for "difficulty" and a name for "critshift".
 struct CsfCommand
 {
 	std::string verb;
 	std::string skill;
 	double      amount = 0.0;
+	StatId      stat = kEnd;  // only for "npc"
 };
 
 // Whether the amount converts to the argument of CSF's interface: a finite
 // float magnitude, or a whole count of 0 to UINT32_MAX; or to a stat modifier,
 // a whole int32. A conversion of anything else would be undefined. The service
-// itself checks an XP modifier. min and max are in parentheses, since
+// itself checks an XP modifier, and a crit shift may be anything. min and max are in parentheses, since
 // windows.h defines them as macros.
 bool convertible(const CsfCommand& command)
 {
@@ -148,11 +151,54 @@ bool convertible(const CsfCommand& command)
 		       command.amount <= (std::numeric_limits<std::int32_t>::max)() &&
 		       std::trunc(command.amount) == command.amount;
 	}
-	if (command.verb == "skillxp") {
+	if (command.verb == "skillxp" || command.verb == "critshift") {
 		return true;
 	}
 	return command.amount >= 0.0 && command.amount <= (std::numeric_limits<std::uint32_t>::max)() &&
 	       std::trunc(command.amount) == command.amount;
+}
+
+// The whole text as a number in the base, or nullopt.
+template <class Number>
+std::optional<Number> numberIn(std::string_view text, int base)
+{
+	Number     value{};
+	const auto end = text.data() + text.size();
+	const auto read = std::from_chars(text.data(), end, value, base);
+	if (read.ec != std::errc{} || read.ptr != end) {
+		return std::nullopt;
+	}
+	return value;
+}
+
+// The whole text as a number, also "nan", "inf" and "-inf", or nullopt.
+std::optional<double> amountIn(std::string_view text)
+{
+	double     value = 0.0;
+	const auto end = text.data() + text.size();
+	const auto read = std::from_chars(text.data(), end, value);
+	if (read.ec != std::errc{} || read.ptr != end) {
+		return std::nullopt;
+	}
+	return value;
+}
+
+// The command in the line, or nullopt if it is none.
+std::optional<CsfCommand> parseCommand(const std::string& line)
+{
+	std::istringstream words(line);
+	CsfCommand         command;
+	std::string        amount;
+	words >> command.verb >> command.skill >> amount;
+	const auto number = amountIn(amount);
+	if (!number || std::ranges::find(kTestVerbs, command.verb) == kTestVerbs.end()) {
+		return std::nullopt;
+	}
+	command.amount = *number;
+	if (std::string stat; command.verb == "npc" && words >> stat) {
+		command.stat = StatId{ stat };
+	}
+	return command;
 }
 
 std::vector<CsfCommand> readCsfCommands()
@@ -160,24 +206,23 @@ std::vector<CsfCommand> readCsfCommands()
 	std::ifstream           file(kTestCsfFile);
 	std::vector<CsfCommand> commands;
 	for (std::string line; std::getline(file, line);) {
-		std::istringstream words(line);
-		CsfCommand         command;
-		if (!(words >> command.verb >> command.skill >> command.amount) ||
-			std::ranges::find(kTestVerbs, command.verb) == kTestVerbs.end()) {
+		auto command = parseCommand(line);
+		if (!command) {
 			SKSE::log::error(
 				"Test CSF command \"{}\": not \"advance <skill> <magnitude>\", "
 				"\"increment <skill> <count>\", \"modifier <stat> <amount>\", \"skillxp <skill key> <m>\", "
-				"\"place <NPC> <count>\", \"npc <reference> <amount>\" or \"difficulty player <0 to 5>\"; skipped",
+				"\"place <NPC> <count>\", \"npc <reference> <amount> [stat]\", \"difficulty player <0 to 5>\" or "
+				"\"critshift <name> <amount>\"; skipped",
 				line);
 			continue;
 		}
-		if (!convertible(command)) {
+		if (!convertible(*command)) {
 			SKSE::log::error(
 				"Test CSF command \"{}\": {} is not an amount this command takes; skipped", line,
-				command.amount);
+				command->amount);
 			continue;
 		}
-		commands.push_back(std::move(command));
+		commands.push_back(std::move(*command));
 	}
 	return commands;
 }
@@ -216,19 +261,6 @@ void runSkillXpCommand(const CsfCommand& command)
 	SKSE::log::info("Test command: skillxp {} {} set", command.skill, command.amount);
 }
 
-// The whole text as a number in the base, or nullopt.
-template <class Number>
-std::optional<Number> numberIn(std::string_view text, int base)
-{
-	Number     value{};
-	const auto end = text.data() + text.size();
-	const auto read = std::from_chars(text.data(), end, value, base);
-	if (read.ec != std::errc{} || read.ptr != end) {
-		return std::nullopt;
-	}
-	return value;
-}
-
 // The form with the ID the command names, or nullptr and a log line.
 template <class Form>
 Form* commandForm(const CsfCommand& command)
@@ -254,7 +286,7 @@ void runPlaceCommand(const CsfCommand& command)
 }
 
 // Gives the NPC stats, where the API (A1) will later do it, and sets the
-// modifier of its END under kTestKey.
+// modifier of its END, or of the stat named, under kTestKey.
 void runNpcCommand(const CsfCommand& command)
 {
 	const auto* const actor = commandForm<RE::Actor>(command);
@@ -270,15 +302,15 @@ void runNpcCommand(const CsfCommand& command)
 			record(result, id, service.addActor(id, raceId), "stats");
 		}
 		record(result, id,
-			service.setModifier(id, kEnd, kTestKey, static_cast<std::int32_t>(command.amount)), "END modifier");
+			service.setModifier(id, command.stat, kTestKey, static_cast<std::int32_t>(command.amount)), "modifier");
 		return result;
 	});
 	if (!change || !change->errors.empty()) {
 		SKSE::log::error("Test command: npc {:08X} not set: {}", id, change ? change->errors.front() : "no stats service");
 		return;
 	}
-	SKSE::log::info("Test command: npc {:08X} \"{}\" of race {} has stats, END modifier {}", id, actor->GetName(), raceId,
-		command.amount);
+	SKSE::log::info("Test command: npc {:08X} \"{}\" of race {} has stats, {} modifier {}", id, actor->GetName(), raceId,
+		command.stat.name, command.amount);
 	applyAvDeltas("test command", change->deltas);
 }
 
@@ -291,8 +323,32 @@ void runDifficultyCommand(const CsfCommand& command)
 	SKSE::log::info("Test command: difficulty {} -> {}", before, difficulty);
 }
 
+// Sets the crit shift under kTestKey and the name, as another module would.
+void runCritShiftCommand(const CsfCommand& command)
+{
+	const auto key = std::format("{}:{}", kTestKey, command.skill);
+	const bool done = withService([&](StatsService& service) {
+		if (command.amount == 0.0) {
+			service.removeCritShift(key);
+			return;
+		}
+		(void)service.setCritShift(key,
+			[amount = command.amount](const ActorStats&, CritKind, double) { return amount; });
+	});
+	if (!done) {
+		SKSE::log::error("Test command: critshift {} {} not set: no stats service", command.skill, command.amount);
+		return;
+	}
+	SKSE::log::info("Test command: crit shift {} {}", key,
+		command.amount == 0.0 ? "removed" : std::format("returns {}", command.amount));
+}
+
 void runCsfCommand(const CsfCommand& command)
 {
+	if (command.verb == "critshift") {
+		runCritShiftCommand(command);
+		return;
+	}
 	if (command.verb == "place") {
 		runPlaceCommand(command);
 		return;
@@ -469,6 +525,112 @@ std::string formText(const RE::TESForm* form)
 	return form != nullptr ? std::format("{:08X} \"{}\"", form->GetFormID(), form->GetName()) : "none";
 }
 
+// The game's crit roll, hooked only to log it with the chance (CritChance.cpp).
+constexpr REL::ID kHitCrit{ 44016 };
+// The game's random number: (generator, maximum).
+constexpr REL::ID     kRandom{ 68276 };
+constexpr std::size_t kHitCritScanLength = 0x4F9;
+// mov edx, 0xFFFFFFFF (maximum); mov rcx, rax (generator): right before the
+// roll.
+constexpr std::array<std::uint8_t, 8> kRollCallPrefix{ 0xBA, 0xFF, 0xFF, 0xFF, 0xFF, 0x48, 0x8B, 0xC8 };
+
+using Random = std::uint32_t (*)(void*, std::uint32_t);
+// The target of the replaced call. Set before the call is patched.
+Random            g_random = nullptr;
+std::atomic<bool> g_critRollHooked{ false };
+
+// A chance waiting for the game's roll, which follows it on the same thread.
+struct PendingCrit
+{
+	std::string  text;
+	std::int32_t threshold = 0;
+};
+thread_local std::optional<PendingCrit> t_weaponCrit;
+
+// The game rolls in steps of 0.1 %: modulo 1000, against the chance times 10.
+constexpr std::uint32_t kRollRange = 1000;
+
+std::int32_t rollThreshold(float chance)
+{
+	constexpr float kStepsPerPercent = 10.0F;
+	constexpr float kSure = 100.0F;
+	return static_cast<std::int32_t>((std::min)(chance, kSure) * kStepsPerPercent);
+}
+
+std::uint32_t critRoll(void* generator, std::uint32_t maximum)
+{
+	const auto value = g_random(generator, maximum);
+	if (const auto crit = std::exchange(t_weaponCrit, std::nullopt)) {
+		const auto roll = static_cast<std::int32_t>(value % kRollRange);
+		SKSE::log::info("Test crit: {}; roll {} of {} against {}: {}", crit->text, roll, kRollRange, crit->threshold,
+			roll < crit->threshold ? "crit" : "no crit");
+	}
+	return value;
+}
+
+std::string termsText(const CritTerms& terms)
+{
+	return std::format("bonus {}, penalty {}, cap {}", terms.bonus, terms.penalty, terms.cap);
+}
+
+std::string_view itemTypeText(RE::MagicSystem::SpellType type)
+{
+	using Type = RE::MagicSystem::SpellType;
+	switch (type) {
+	case Type::kSpell:
+		return "spell";
+	case Type::kAbility:
+		return "ability";
+	case Type::kPoison:
+		return "poison";
+	case Type::kEnchantment:
+		return "weapon or armor enchantment";
+	case Type::kVoicePower:
+		return "shout";
+	case Type::kStaffEnchantment:
+		return "staff enchantment";
+	case Type::kScroll:
+		return "scroll";
+	default:
+		return "other";
+	}
+}
+
+std::string_view sourceText(RE::MagicSystem::CastingSource source)
+{
+	using Source = RE::MagicSystem::CastingSource;
+	switch (source) {
+	case Source::kLeftHand:
+		return "left hand";
+	case Source::kRightHand:
+		return "right hand";
+	case Source::kOther:
+		return "other";
+	case Source::kInstant:
+		return "instant";
+	default:
+		return "none";
+	}
+}
+
+std::string outcomeText(const RE::ActiveEffect& effect, const SpellCrit& crit)
+{
+	switch (crit.outcome) {
+	case SpellOutcome::NoHealthDamage:
+		return "skipped, no Health damage";
+	case SpellOutcome::OwnHealth:
+		return "skipped, the caster's own Health";
+	case SpellOutcome::NotFromHand:
+		return "skipped, not cast from a hand by a spell or a staff";
+	case SpellOutcome::NoStats:
+		return "skipped, the caster has no stats";
+	case SpellOutcome::Rolled:
+		break;
+	}
+	return std::format("{} -> {} %; roll {} of 100: {}, magnitude {} -> {}", termsText(crit.terms), crit.chance, crit.roll,
+		crit.roll < crit.chance ? std::format("crit x{}", crit.multiplier) : "no crit", crit.before, effect.magnitude);
+}
+
 std::string keyed(const std::map<std::string, std::int32_t>& amounts)
 {
 	std::string text;
@@ -588,6 +750,50 @@ void testLogDamage(RE::Actor& actor, const RE::Actor* source, const RedirectedDa
 		REX::W32::GetCurrentThreadId(), damage.damage, split, damage.toHealth,
 		values->GetActorValue(RE::ActorValue::kHealth), values->GetActorValue(RE::ActorValue::kStamina),
 		values->GetActorValue(RE::ActorValue::kMagicka));
+}
+
+void testLogWeaponCrit(const RE::Actor& attacker, const RE::Actor* target, const RE::TESObjectWEAP* weapon,
+	const WeaponCrit& crit)
+{
+	const auto terms = crit.terms ? std::format("{}, weapon x{}", termsText(*crit.terms), crit.scale) : "no stats";
+	auto       text = std::format("weapon, {} -> {}, weapon {}, on thread {}: game {} %, {} -> {} %", formText(&attacker),
+		formText(target), formText(weapon), REX::W32::GetCurrentThreadId(), crit.game, terms, crit.total);
+	if (!g_critRollHooked) {
+		SKSE::log::info("Test crit: {}; roll not seen", text);
+		return;
+	}
+	t_weaponCrit = PendingCrit{ .text = std::move(text), .threshold = rollThreshold(crit.total) };
+}
+
+void testLogSpellCrit(const RE::ActiveEffect& effect, const RE::Actor& caster, const RE::TESObjectREFR* target,
+	const SpellCrit& crit)
+{
+	const auto type = effect.spell != nullptr ? itemTypeText(effect.spell->GetSpellType()) : "no item";
+	SKSE::log::info("Test crit: effect, {} -> {}, {} of {}, {}, source {}, on thread {}: {}", formText(&caster),
+		formText(target), formText(effect.GetBaseObject()), formText(effect.spell), type, sourceText(effect.castingSource),
+		REX::W32::GetCurrentThreadId(), outcomeText(effect, crit));
+}
+
+void testHookCritRoll(const AddressLookup& ids)
+{
+	const auto function = ids.find(kHitCrit);
+	const auto target = ids.find(kRandom);
+	const auto call = function && target ? findCallAfter(codeAt(*function, kHitCritScanLength), *function, kRollCallPrefix, *target) :
+	                                       std::unexpected("the Address Library lacks its IDs");
+	auto&      trampoline = SKSE::GetTrampoline();
+	if (!call || !checkTrampoline(trampoline, kNearCallJumpSize, std::array{ *function + call->offset + kNearCallLength })) {
+		SKSE::log::error("Test: the crit roll is not hooked: {}", call ? "no room in the trampoline" : call.error());
+		return;
+	}
+	g_random = reinterpret_cast<Random>(*target);
+	g_critRollHooked = writeNearCall(trampoline, *function + call->offset, reinterpret_cast<std::uintptr_t>(&critRoll));
+	SKSE::log::info("Test: the crit roll at {} + {:#x} is {}hooked", kHitCrit.id(), call->offset,
+		g_critRollHooked ? "" : "not ");
+}
+
+std::size_t testTrampolineSize()
+{
+	return kNearCallJumpSize;
 }
 
 void testAfterLoad()

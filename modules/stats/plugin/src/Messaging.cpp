@@ -2,6 +2,7 @@
 
 #include "ActorLifecycle.h"
 #include "AvApplier.h"
+#include "CritChance.h"
 #include "CsfSkills.h"
 #include "DamageRedirection.h"
 #include "GameConfig.h"
@@ -73,6 +74,8 @@ void onDataLoaded()
 	install("Skill XP", installSkillXpHooks, ids);
 	install("CSF", installCsfSkillHooks, ids);
 	install("Damage redirection", installDamageRedirection, ids);
+	install("Physical crits", installPhysicalCrits, ids);
+	install("Spell crits", installSpellCrits, ids);
 	testRegisterCsfCommands();
 }
 

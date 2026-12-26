@@ -62,6 +62,18 @@ void addStatContributions(Totals& totals, const ActorStats& actor, const StatId&
 	}
 	return delta;
 }
+
+// Adds one term of the crit chance; `owner` is empty for the base chance.
+void addCritTerm(CritParts& parts, const std::string& owner, double term)
+{
+	if (!std::isfinite(term)) {
+		parts.ignored.push_back(IgnoredCritTerm{ .owner = owner, .value = term });
+	} else if (term > 0.0) {
+		parts.bonus += term;
+	} else {
+		parts.penalty -= term;
+	}
+}
 }
 
 double avContribution(const Curve& curve, double effective, double defaultBase)
@@ -182,10 +194,47 @@ double CritShiftRegistry::sum(const ActorStats& actor, CritKind kind, double bas
 	return total;
 }
 
+CritParts CritShiftRegistry::parts(const ActorStats& actor, CritKind kind, double baseChance) const
+{
+	CritParts parts;
+	for (const auto& [owner, shift] : shifts_) {
+		addCritTerm(parts, owner, shift(actor, kind, baseChance));
+	}
+	return parts;
+}
+
 double critChance(const ActorStats& actor, const StatsTable& stats, const CritShiftRegistry& shifts, CritKind kind)
 {
 	const double base = baseCritChance(actor, stats, kind);
 	return base + shifts.sum(actor, kind, base);
+}
+
+CritParts critParts(const ActorStats& actor, const StatsTable& stats, const CritShiftRegistry& shifts, CritKind kind)
+{
+	const double base = baseCritChance(actor, stats, kind);
+	CritParts    parts = shifts.parts(actor, kind, std::isfinite(base) ? base : 0.0);
+	addCritTerm(parts, "", base);
+	return parts;
+}
+
+double weaponCritScale(double percentMultiplier)
+{
+	// NaN fails the comparison too.
+	return percentMultiplier >= 0.0 ? percentMultiplier : 1.0;
+}
+
+double totalCritChance(double game, const CritParts& parts, double weaponScale, double cap)
+{
+	if (game >= kSureCrit) {
+		return game;
+	}
+	// 0 times infinity is not a number.
+	const auto scaled = [weaponScale](double part) {
+		return part == 0.0 || weaponScale == 0.0 ? 0.0 : part * weaponScale;
+	};
+	const double own = std::isnan(game) ? 0.0 : game;
+	const double raised = std::max(own, std::min(own + scaled(parts.bonus), cap));
+	return std::max(0.0, raised - scaled(parts.penalty));
 }
 
 }

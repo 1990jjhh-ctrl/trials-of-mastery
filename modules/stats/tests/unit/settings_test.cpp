@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 using tom::stats::ConfigError;
@@ -43,6 +44,7 @@ TEST_CASE("an empty INI gives the built-in defaults", "[settings]")
 	CHECK(result.settings.advanceInterval == 5);
 	CHECK(result.settings.freePointsPerLevelUp == 3);
 	CHECK(result.settings.statBoxLinesPerPage == 15);
+	CHECK(result.settings.critChanceCap == 80.0);
 	CHECK_FALSE(result.settings.allowIncompatibleMods);
 }
 
@@ -59,6 +61,9 @@ Key = 48
 GamepadButton = 276
 LinesPerPage = 2
 
+[Effects]
+CritChanceCap = 62.5
+
 [Compatibility]
 AllowIncompatibleMods = true
 )");
@@ -70,6 +75,7 @@ AllowIncompatibleMods = true
 	CHECK(result.settings.statBoxKey == 48);
 	CHECK(result.settings.statBoxGamepadButton == 276);
 	CHECK(result.settings.statBoxLinesPerPage == 2);
+	CHECK(result.settings.critChanceCap == 62.5);
 	CHECK(result.settings.allowIncompatibleMods);
 }
 
@@ -105,6 +111,22 @@ TEST_CASE("lines per page below 2 or not an integer are rejected and the default
 	const auto result = loadSettings("[StatBox]\nLinesPerPage = 1\n");
 	REQUIRE(result.errors.size() == 1);
 	CHECK(result.errors[0].message == "'1' must be an integer from 2 to 2147483647; keeping 15");
+}
+
+TEST_CASE("a crit chance cap outside 0 to 100 is rejected and the default stays", "[settings]")
+{
+	for (const char* text : { "-0.5", "100.5", "nan", "inf", "80 %", "high" }) {
+		const auto result = loadSettings(std::string("[Effects]\nCritChanceCap = ") + text + "\n");
+
+		CHECK(result.settings.critChanceCap == 80.0);
+		CHECK(keysOf(result.errors) == std::vector<std::string>{ "Effects.CritChanceCap" });
+	}
+	for (const auto& [text, cap] : { std::pair{ "0", 0.0 }, std::pair{ "100", 100.0 } }) {
+		const auto result = loadSettings(std::string("[Effects]\nCritChanceCap = ") + text + "\n");
+
+		CHECK(result.errors.empty());
+		CHECK(result.settings.critChanceCap == cap);
+	}
 }
 
 TEST_CASE("values that are not valid are rejected and the defaults stay", "[settings]")

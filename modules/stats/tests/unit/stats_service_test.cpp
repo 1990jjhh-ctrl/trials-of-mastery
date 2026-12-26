@@ -105,12 +105,15 @@ TEST_CASE("each actor has the small END effects and the sneak reveal range of it
 	end["Fall"] = Effect{ .target = NamedEffect::FallDamageMitigation, .curve = LinearCurve{ .a = 1.0, .b = 0.0 } };
 	end["Breath"] = Effect{ .target = NamedEffect::BreathDuration, .curve = LinearCurve{ .a = 2.0, .b = 0.0 } };
 	end["Reveal"] = Effect{ .target = NamedEffect::SneakReveal, .curve = LinearCurve{ .a = 4.0, .b = 0.0 } };
-	// Absolute, so it would count at its default base if it were active.
-	withEffects.stats[kLuck].effects["Fall"] = Effect{ .target = NamedEffect::FallDamageMitigation,
-		.curve = LinearCurve{ .a = 1.0, .b = 0.0 },
-		.input = tom::stats::CurveInput::Absolute };
+	// The same effects on a stat that is dormant below, with a saved value, so
+	// they would count if it were active.
+	withEffects.stats[kLuck].effects = end;
 	StatsService stats({}, withEffects, kPlayer);
-	REQUIRE(stats.addActor(kPlayer, "ImperialRace"));
+	stats.addDormantStat(kLuck);
+	ActorStats saved;
+	initStat(saved, kLuck, 5);
+	saved.values[kLuck].accumulated = 3;
+	(void)stats.restoreActor(kPlayer, "ImperialRace", saved, {});
 	REQUIRE(stats.addActor(kNpc, "ImperialRace"));
 
 	REQUIRE(stats.setModifier(kNpc, kEnd, "Test", 10));

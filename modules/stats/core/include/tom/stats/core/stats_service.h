@@ -136,11 +136,12 @@ public:
 class StatsService
 {
 public:
-	// Takes r, N and the free points per level-up from the settings. A value
-	// that the INI would reject (an r of 1 or less, an N below 1, negative
-	// free points; ST-6, ST-20) is replaced by its built-in default, the one
-	// Settings starts with. tables holds an entry for every core stat, as
-	// buildTables() ensures; a core stat without one has a default base of 0.
+	// Takes r, N, the free points per level-up and the crit chance cap from
+	// the settings. A value that the INI would reject (an r of 1 or less, an N
+	// below 1, negative free points, a cap outside 0 to 100; ST-6, ST-20,
+	// ST-13) is replaced by its built-in default, the one Settings starts
+	// with. tables holds an entry for every core stat, as buildTables()
+	// ensures; a core stat without one has a default base of 0.
 	StatsService(const Settings& settings, Tables tables, ActorId player);
 
 	[[nodiscard]] const StatRegistry& registry() const { return registry_; }
@@ -333,6 +334,13 @@ public:
 	// an unknown actor.
 	[[nodiscard]] std::expected<double, Error> critChance(ActorId actor, CritKind kind) const;
 
+	// The same terms split into bonus and penalty (ST-13), with the same rule
+	// for the shifts. Fails for an unknown actor.
+	[[nodiscard]] std::expected<CritParts, Error> critParts(ActorId actor, CritKind kind) const;
+
+	// The cap on the total crit chance, in percent (ST-13).
+	[[nodiscard]] double critChanceCap() const { return critChanceCap_; }
+
 	// The factor of a magic crit on the effect's Health damage (ST-13): the
 	// highest one the active stats set, or 1 when none does. It is the same
 	// for every actor.
@@ -452,12 +460,13 @@ private:
 	double                        initialR_;  // r_ as the constructor set it
 	std::int32_t                  n_;
 	std::int32_t                  freePointsPerLevelUp_;
+	double                        critChanceCap_;
 	std::set<std::string>         advancingOwners_;
 	std::set<std::string>         pointAssignmentOwners_;
 	std::int32_t                  pendingPoints_ = 0;
 	EventSink*                    events_ = nullptr;
 	XpModifierRegistry            xpModifiers_;
-	// Replaced, never changed, so a running critChance() keeps its own.
+	// Replaced, never changed, so a running critChance() or critParts() keeps its own.
 	std::shared_ptr<const CritShiftRegistry> critShifts_ = std::make_shared<const CritShiftRegistry>();
 };
 

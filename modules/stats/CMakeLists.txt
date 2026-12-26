@@ -93,6 +93,7 @@ if(TOM_BUILD_PLUGIN)
         plugin/src/ActorLifecycle.cpp
         plugin/src/AddressLibrary.cpp
         plugin/src/AvApplier.cpp
+        plugin/src/CritChance.cpp
         plugin/src/CsfSkills.cpp
         plugin/src/DamageRedirection.cpp
         plugin/src/GameConfig.cpp

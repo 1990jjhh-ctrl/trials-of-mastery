@@ -104,4 +104,12 @@ private:
 // could not be made writable, and the call is as it was.
 [[nodiscard]] bool writeNearCall(SKSE::Trampoline& trampoline, std::uintptr_t call, std::uintptr_t target);
 [[nodiscard]] bool writeIndirectCall(SKSE::Trampoline& trampoline, std::uintptr_t call, std::uintptr_t target);
+
+// Replaces the function pointer at `slot`, an entry of a virtual table, with
+// `target`. Returns whether the slot holds `target` now; if not, it is as it
+// was.
+[[nodiscard]] bool writeSlot(std::uintptr_t slot, std::uintptr_t target);
+
+// The function pointer that the slot holds.
+[[nodiscard]] std::uintptr_t readSlot(std::uintptr_t slot);
 }

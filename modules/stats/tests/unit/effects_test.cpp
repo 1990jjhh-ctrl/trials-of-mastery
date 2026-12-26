@@ -28,6 +28,8 @@ using tom::stats::breathDuration;
 using tom::stats::ContributionLedger;
 using tom::stats::critChance;
 using tom::stats::CritKind;
+using tom::stats::CritParts;
+using tom::stats::critParts;
 using tom::stats::CritShift;
 using tom::stats::CritShiftRegistry;
 using tom::stats::CurveInput;
@@ -50,7 +52,9 @@ using tom::stats::splitDamage;
 using tom::stats::StatEntry;
 using tom::stats::StatId;
 using tom::stats::StatsTable;
+using tom::stats::totalCritChance;
 using tom::stats::updateContributions;
+using tom::stats::weaponCritScale;
 
 namespace
 {
@@ -560,4 +564,145 @@ TEST_CASE("setting a crit shift again replaces it; an empty owner or function is
 	CHECK_FALSE(shifts.set("Luck", CritShift{}));
 
 	CHECK(critChance(fixture.actor, fixture.table, shifts, CritKind::Physical) == 8.0);
+}
+
+TEST_CASE("shifts of both signs split into bonus and penalty, and critChance stays their sum", "[effects][crit]")
+{
+	CritFixture       fixture;
+	CritShiftRegistry shifts;
+	REQUIRE(shifts.set("Mod:A", constantShift(4.0)));
+	REQUIRE(shifts.set("Mod:B", constantShift(-3.0)));
+	REQUIRE(shifts.set("Mod:C", constantShift(2.0)));
+	REQUIRE(shifts.set("Mod:D", constantShift(-1.5)));
+
+	const auto shiftParts = shifts.parts(fixture.actor, CritKind::Physical, 5.0);
+	CHECK(shiftParts.bonus == 6.0);
+	CHECK(shiftParts.penalty == 4.5);
+
+	const auto parts = critParts(fixture.actor, fixture.table, shifts, CritKind::Physical);
+	CHECK(parts.bonus == 5.0 + 6.0);
+	CHECK(parts.penalty == 4.5);
+	CHECK(parts.ignored.empty());
+	CHECK(critChance(fixture.actor, fixture.table, shifts, CritKind::Physical) == parts.bonus - parts.penalty);
+}
+
+TEST_CASE("a negative base crit chance is a penalty", "[effects][crit]")
+{
+	CritFixture fixture;
+	fixture.table[kDex].effects["CritChancePhysical"] = namedEffect(NamedEffect::CritChancePhysical, -0.5);
+
+	const auto parts = critParts(fixture.actor, fixture.table, CritShiftRegistry{}, CritKind::Physical);
+
+	CHECK(parts.bonus == 0.0);
+	CHECK(parts.penalty == 5.0);
+}
+
+TEST_CASE("crit terms that are not finite count as 0 and are named", "[effects][crit]")
+{
+	constexpr double  kInfinity = std::numeric_limits<double>::infinity();
+	CritFixture       fixture;
+	CritShiftRegistry shifts;
+	REQUIRE(shifts.set("Mod:Inf", constantShift(kInfinity)));
+	REQUIRE(shifts.set("Mod:Minus", constantShift(-kInfinity)));
+	REQUIRE(shifts.set("Mod:NaN", constantShift(std::numeric_limits<double>::quiet_NaN())));
+	REQUIRE(shifts.set("Mod:Ok", constantShift(-2.0)));
+
+	const auto parts = critParts(fixture.actor, fixture.table, shifts, CritKind::Physical);
+
+	CHECK(parts.bonus == 5.0);
+	CHECK(parts.penalty == 2.0);
+	REQUIRE(parts.ignored.size() == 3);
+	CHECK(parts.ignored[0].owner == "Mod:Inf");
+	CHECK(parts.ignored[0].value == kInfinity);
+	CHECK(parts.ignored[1].owner == "Mod:Minus");
+	CHECK(parts.ignored[1].value == -kInfinity);
+	CHECK(parts.ignored[2].owner == "Mod:NaN");
+	CHECK(std::isnan(parts.ignored[2].value));
+}
+
+TEST_CASE("shifts get a base chance of 0 when the base crit chance is not finite", "[effects][crit]")
+{
+	CritFixture       fixture;
+	CritShiftRegistry shifts;
+	CritCalls         calls;
+	fixture.table[kDex].effects["CritChancePhysical"] =
+		namedEffect(NamedEffect::CritChancePhysical, std::numeric_limits<double>::infinity());
+	REQUIRE(shifts.set("Luck", recordingShift(calls)));
+
+	const auto parts = critParts(fixture.actor, fixture.table, shifts, CritKind::Physical);
+
+	CHECK(calls == CritCalls{ { CritKind::Physical, 0.0 } });
+	CHECK(parts.bonus == 1.0);
+	CHECK(parts.penalty == 0.0);
+	REQUIRE(parts.ignored.size() == 1);
+	CHECK(parts.ignored[0].owner.empty());
+}
+
+TEST_CASE("the cap rule of the total crit chance", "[effects][crit][cap]")
+{
+	struct Case
+	{
+		double game;
+		double bonus;
+		double penalty;
+		double total;
+	};
+	const std::vector<Case> cases{
+		// The examples of the Stats plan (G8).
+		{ 20.0, 30.0, 10.0, 40.0 },
+		{ 30.0, 60.0, 10.0, 70.0 },
+		{ 90.0, 0.0, 10.0, 80.0 },
+		{ 100.0, 0.0, 10.0, 100.0 },
+		// A sure crit, exactly 100 and above, gets neither part.
+		{ 100.0, 30.0, 0.0, 100.0 },
+		{ 130.0, 30.0, 0.0, 130.0 },
+		{ 130.0, 0.0, 50.0, 130.0 },
+		// Just below it, both count.
+		{ 99.5, 30.0, 10.0, 89.5 },
+		// Above the cap without the module: no bonus on top.
+		{ 90.0, 30.0, 0.0, 90.0 },
+		{ 90.0, 30.0, 25.0, 65.0 },
+		// The floor.
+		{ 5.0, 10.0, 40.0, 0.0 },
+		{ 0.0, 0.0, 0.0, 0.0 },
+		// A negative chance of the game.
+		{ -20.0, 50.0, 0.0, 30.0 },
+		{ -20.0, 10.0, 0.0, 0.0 },
+	};
+	for (const auto& [game, bonus, penalty, total] : cases) {
+		CAPTURE(game, bonus, penalty);
+		CHECK(totalCritChance(game, CritParts{ .bonus = bonus, .penalty = penalty }, 1.0, 80.0) == total);
+	}
+}
+
+TEST_CASE("a weapon scales the module's parts of the crit chance, not the game's", "[effects][crit][cap]")
+{
+	const CritParts parts{ .bonus = 30.0, .penalty = 10.0 };
+
+	CHECK(totalCritChance(20.0, parts, 0.5, 80.0) == 30.0);
+	CHECK(totalCritChance(20.0, parts, 2.0, 70.0) == 50.0);
+	CHECK(totalCritChance(0.0, parts, 0.0, 80.0) == 0.0);
+	CHECK(totalCritChance(20.0, parts, 0.0, 80.0) == 20.0);
+}
+
+TEST_CASE("the weapon's crit scale is its multiplier unless that is negative", "[effects][crit]")
+{
+	CHECK(weaponCritScale(0.0) == 0.0);
+	CHECK(weaponCritScale(1.5) == 1.5);
+	CHECK(weaponCritScale(-1.0) == 1.0);
+	CHECK(weaponCritScale(std::numeric_limits<double>::quiet_NaN()) == 1.0);
+}
+
+TEST_CASE("the total crit chance stays a number whatever its parts are", "[effects][crit][cap]")
+{
+	constexpr double kInfinity = std::numeric_limits<double>::infinity();
+	constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
+	const CritParts  huge{ .bonus = kInfinity, .penalty = kInfinity };
+
+	CHECK(totalCritChance(20.0, CritParts{ .bonus = kInfinity }, 1.0, 80.0) == 80.0);
+	CHECK(totalCritChance(20.0, huge, 1.0, 80.0) == 0.0);
+	CHECK(totalCritChance(20.0, huge, 0.0, 80.0) == 20.0);
+	CHECK(totalCritChance(20.0, CritParts{}, kInfinity, 80.0) == 20.0);
+	CHECK(totalCritChance(kNaN, CritParts{ .bonus = 30.0 }, 1.0, 80.0) == 30.0);
+	CHECK(totalCritChance(-kInfinity, CritParts{ .bonus = 30.0 }, 1.0, 80.0) == 0.0);
 }

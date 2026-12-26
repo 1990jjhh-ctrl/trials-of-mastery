@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -109,6 +110,28 @@ TEST_CASE("a crit shift that sets another shift changes only later calls", "[sta
 	CHECK(stats.critChance(kPlayer, CritKind::Physical) == 5.0 + 2.0 + 1.0);
 }
 
+TEST_CASE("the crit parts are those of the actor's active stats and the shifts", "[stats_service][crit]")
+{
+	StatsService stats = serviceWithPlayer();
+	const auto   removeItself = [&stats](const ActorStats&, CritKind, double) {
+		stats.removeCritShift("Luck");
+		return -2.0;
+	};
+	REQUIRE(stats.setCritShift("Luck", removeItself));
+	REQUIRE(stats.setCritShift("Mod:Other", shiftByOne));
+
+	const auto parts = stats.critParts(kPlayer, CritKind::Physical);
+
+	REQUIRE(parts);
+	CHECK(parts->bonus == 5.0 + 1.0);
+	CHECK(parts->penalty == 2.0);
+	// The shift that removed itself changes only later calls.
+	const auto later = stats.critParts(kPlayer, CritKind::Physical);
+	REQUIRE(later);
+	CHECK(later->penalty == 0.0);
+	CHECK_FALSE(stats.critParts(kNpc, CritKind::Physical));
+}
+
 TEST_CASE("a dormant stat adds no crit chance", "[stats_service][crit][dormant]")
 {
 	tom::stats::Tables table = tables();
@@ -122,8 +145,17 @@ TEST_CASE("a dormant stat adds no crit chance", "[stats_service][crit][dormant]"
 	(void)stats.restoreActor(kPlayer, "ImperialRace", saved, {});
 
 	CHECK(stats.critChance(kPlayer, CritKind::Physical) == 5.0);
+	CHECK(stats.critParts(kPlayer, CritKind::Physical).value().bonus == 5.0);
 	REQUIRE(stats.registerStat(kLuck));
 	CHECK(stats.critChance(kPlayer, CritKind::Physical) == 7.5);
+}
+
+TEST_CASE("the crit chance cap comes from the settings, or is the default if not valid", "[stats_service][crit]")
+{
+	CHECK(service().critChanceCap() == 80.0);
+	CHECK(service(tom::stats::Settings{ .critChanceCap = 50.0 }).critChanceCap() == 50.0);
+	CHECK(service(tom::stats::Settings{ .critChanceCap = 100.5 }).critChanceCap() == 80.0);
+	CHECK(service(tom::stats::Settings{ .critChanceCap = std::numeric_limits<double>::quiet_NaN() }).critChanceCap() == 80.0);
 }
 
 TEST_CASE("the spell crit multiplier is the highest of the active stats", "[stats_service][crit][dormant]")
