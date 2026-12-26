@@ -253,7 +253,7 @@ Status levels and domain ownership are defined in the [overview](../PRD.md#5-com
 - Primary to secondary split of skill level-up XP: 3:1 or 2:1. The default mapping is a draft.
 - Learning speed: curve from INT and PER to the +100 % ceiling each.
 - Check weights and curves per action (DEX and Lockpicking, CHA and Speech, ...): to be found by testing approaches during implementation.
-- END redirection: share of damage as a function of END.
+- END redirection: share of damage as a function of END. Each split also restarts the regeneration delay of the pool it takes from, like any loss of Stamina or Magicka; the share is set with that in mind.
 - Direct activity XP (ST-15): the amounts per DEX hit, spell, damage taken, disease and poison (they must stay small); the XP for persuading and intimidating by target. Direct XP and skill level-up XP stack.
 - STR XP for unarmed attacks by glove weight (ST-15): the curve and its amounts.
 - PER XP for fighting (ST-15): what counts as fighting and how much XP it gives.
