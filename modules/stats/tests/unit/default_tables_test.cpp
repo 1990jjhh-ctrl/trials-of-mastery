@@ -384,6 +384,9 @@ TEST_CASE("the shipped crit effects follow the effective DEX (ST-13)", "[tables]
 	REQUIRE(magic.target == std::variant<ActorValueTarget, NamedEffect>(NamedEffect::CritChanceMagic));
 	CHECK(physical.input == CurveInput::Absolute);
 	CHECK(magic.input == CurveInput::Absolute);
+	// Explicit, so a player finds the parameter in the file; 1 leaves the
+	// damage as it is.
+	CHECK(magic.critMultiplier == 1.0);
 
 	// DEX 12 on the shipped default base of 10: no reference is subtracted.
 	ActorStats actor;

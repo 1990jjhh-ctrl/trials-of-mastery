@@ -249,7 +249,8 @@
           "E": 50,
           "c": 0.01
         },
-        "_todo": "TODO(OQ-2): placeholder coefficients of the crit chance, which is in percent (5 is 5 %)"
+        "critMultiplier": 1,
+        "_todo": "TODO(OQ-2): placeholder coefficients of the crit chance, which is in percent (5 is 5 %), and placeholder critMultiplier, a factor on the Health damage of the spell"
       }
     }
   },
