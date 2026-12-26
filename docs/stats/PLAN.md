@@ -1238,12 +1238,16 @@ Not covered:
   - Takes the follow-ups of #71 that name it ([G6a](#g6a-failed-hook-installs-are-only-logged), follow-ups).
 - **Open technical points**, not user decisions. The task decides each with evidence and reports it in its pull request; it raises with the user what D9 and §8 do not settle:
   - What is off when each lookup fails. Without the data handler the configuration cannot load, so the session runs without stats ([§8](PRD.md#8-constraints)). An AvDelta that cannot be applied while the IDs checked up front are present (see Interfaces) is logged and skipped, and the service keeps its contribution (D9, extended to G3). For race-change sinks that cannot be registered, see [ST-3](PRD.md#71-stats).
-  - `RE::Actor::GetActorValueModifier()` (38469): answered by the implementation, not a user decision. The G6b branch uses it only for the log; in a game run on 4f2bb77 with that ID missing, the AvDeltas were still applied (CarryWeight 331 to 335, log "unread -> unread"). A missing 38469 does not turn the module off and skips no AvDelta.
 - **Verification:**
   - `unit`: for the logic that moves to the core.
   - Each failed lookup can be forced in the test build; a failure that cannot be forced is named in the pull request, with the reason.
   - `in-game` plus `log`, steps in `modules/stats/tests/ingame/G6b.md`: for each forced failure, its log line, no message box, no crash, its feature off for the session and the rest working; and a normal install.
 - **Depends on:** G6a.
+- **Status:** merged (#74, 99d8133; head 6ee88cc).
+  - Its open technical points, as answered:
+    - What is off: without the data handler, the configuration is not loaded and there is no stats service ([§8](PRD.md#8-constraints)); race-change sinks that cannot be registered: [ST-3](PRD.md#71-stats); the IDs checked up front: [§8](PRD.md#8-constraints) ([main.cpp](../../modules/stats/plugin/src/main.cpp), [AddressLibrary.h](../../modules/stats/plugin/src/AddressLibrary.h)).
+    - `RE::Actor::GetActorValueModifier()` (38469) is checked once, at `kDataLoaded`, and used only for the log (`prepareAvDeltaLog()` in [AvApplier.cpp](../../modules/stats/plugin/src/AvApplier.cpp)). Without it, the AvDeltas are still applied and the log shows `unread -> unread`: a missing 38469 does not turn the module off and skips no AvDelta. This is an implementation finding, not a user decision.
+  - In game: all seven runs passed on ea87a2c; the head of #74, 6ee88cc, differs from it only in G6b.md ([G6b.md, Observed](../../modules/stats/tests/ingame/G6b.md#observed)). Run 5 forced a missing 38469: the AvDeltas were applied, CarryWeight 331 to 335. What was not forced in game: [G6b.md, Not forced](../../modules/stats/tests/ingame/G6b.md#not-forced). 1.6.x is untested.
 
 #### G7 END damage redirection
 
