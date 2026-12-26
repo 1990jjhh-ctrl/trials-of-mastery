@@ -217,4 +217,24 @@ CritParts critParts(const ActorStats& actor, const StatsTable& stats, const Crit
 	return parts;
 }
 
+double weaponCritScale(double percentMultiplier)
+{
+	// NaN fails the comparison too.
+	return percentMultiplier >= 0.0 ? percentMultiplier : 1.0;
+}
+
+double totalCritChance(double game, const CritParts& parts, double weaponScale, double cap)
+{
+	if (game >= kSureCrit) {
+		return game;
+	}
+	// 0 times infinity is not a number.
+	const auto scaled = [weaponScale](double part) {
+		return part == 0.0 || weaponScale == 0.0 ? 0.0 : part * weaponScale;
+	};
+	const double own = std::isnan(game) ? 0.0 : game;
+	const double raised = std::max(own, std::min(own + scaled(parts.bonus), cap));
+	return std::max(0.0, raised - scaled(parts.penalty));
+}
+
 }
