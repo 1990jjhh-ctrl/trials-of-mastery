@@ -1349,9 +1349,10 @@ Follow-up, unassigned, our note: the test build logged once per load `Actor FF00
 
 - **Goal:** change how long an actor can hold its breath before drowning by its breath duration (C5b).
 - **Covers:** ST-11 (breath duration).
-- **Interfaces:** the hook or value S10 finds for the time under water; drowning damage (37348) is not redirected (G7). It reads `breathDuration` (C5b), finds its site the way S10 describes, logs it and stays off for the session if it is not found ([D9](#decisions-taken)), and follows G1's thread rule (assumption 15).
-- **Verification:** `in-game` plus `log`: under water, the time until the first drowning damage changes with END as the curve says and is the vanilla time at the default base; it resets on surfacing. Manual check, run by the user by hand if the bridge cannot dive: swimming under water until drowning starts, with a low and a high END.
-- **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). The curve and the value's unit depend on OQ-11.
+- **Interfaces:** the site, formula and floor that the [S10 result](#s10-result) recommends for G7b (our choice), with `breathDuration` (C5b; [ST-11](PRD.md#73-effects) for the unit). Drowning damage (37348) is not redirected (G7). It finds its site by a scan and logs it; if the site is not found, the effect stays off for the session ([D9](#decisions-taken)), and the design alternative in the S10 result is not built (our choice), since it stores more than 20 s and ignores a change under water. It follows G1's thread rule (assumption 15; S10 saw the player's breath on the main thread and NPCs' on worker threads).
+- **Verification:** `in-game` plus `log`, steps from the S10 run: under water, the time until the first drowning damage changes with END as the curve says, is the vanilla 20 s at the default base and shorter below it; a change of END under water applies from then on; it resets on surfacing; a save made under water loads with the seconds left; `WaterBreathing` and an Argonian are left alone; an NPC's breath follows its END. Manual check, run by the user by hand: swimming under water until drowning starts, with a low and a high END.
+- **Docs and data:** as in [G7a](#g7a-end-fall-damage-mitigation), if G7b merges first.
+- **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). S10 is done ([S10 result](#s10-result)). The curve depends on OQ-11.
 
 #### G8 DEX crit chance
 
