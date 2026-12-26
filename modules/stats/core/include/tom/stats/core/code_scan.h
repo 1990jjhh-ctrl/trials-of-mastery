@@ -1,9 +1,10 @@
 #pragma once
 
 // Finding the machine code a hook patches, in bytes that are only read
-// (Stats plan, G4 to G6),
+// (Stats plan, G4 to G7),
 // and reading back what a hook wrote (G6a).
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -47,12 +48,20 @@ struct CodeCall
 [[nodiscard]] std::expected<CodeCall, std::string> findCallAfter(std::span<const std::uint8_t> code,
 	std::uintptr_t address, std::span<const std::uint8_t> prefix);
 
+// The same, for a call that must go to `target`: fails too when it goes
+// elsewhere, as after another plugin redirected it.
+[[nodiscard]] std::expected<CodeCall, std::string> findCallAfter(std::span<const std::uint8_t> code,
+	std::uintptr_t address, std::span<const std::uint8_t> prefix, std::uintptr_t target);
+
 // The target of the near call that code, loaded at `address`, starts with.
 [[nodiscard]] std::optional<std::uintptr_t> nearCallTarget(std::span<const std::uint8_t> code, std::uintptr_t address);
 
 // The address of the pointer that the indirect call at the start of code,
 // which is loaded at `address`, goes through.
 [[nodiscard]] std::optional<std::uintptr_t> indirectCallSlot(std::span<const std::uint8_t> code, std::uintptr_t address);
+
+// The absolute jump to target.
+[[nodiscard]] std::array<std::uint8_t, kAbsoluteJumpLength> absoluteJump(std::uintptr_t target);
 
 // The target of the absolute jump that code starts with.
 [[nodiscard]] std::optional<std::uintptr_t> absoluteJumpTarget(std::span<const std::uint8_t> code);
