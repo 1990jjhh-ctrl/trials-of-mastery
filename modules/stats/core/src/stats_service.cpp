@@ -520,6 +520,15 @@ std::expected<double, Error> StatsService::critChance(ActorId actor, CritKind ki
 	});
 }
 
+std::expected<CritParts, Error> StatsService::critParts(ActorId actor, CritKind kind) const
+{
+	// Held as in critChance().
+	const std::shared_ptr<const CritShiftRegistry> shifts = critShifts_;
+	return findActor(actor).transform([&](const ActorState* state) {
+		return tom::stats::critParts(state->stats, activeTable_, *shifts, kind);
+	});
+}
+
 double StatsService::spellCritMultiplier() const
 {
 	return tom::stats::spellCritMultiplier(activeTable_);

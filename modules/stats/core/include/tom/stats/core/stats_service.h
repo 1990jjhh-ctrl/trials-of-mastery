@@ -334,6 +334,10 @@ public:
 	// an unknown actor.
 	[[nodiscard]] std::expected<double, Error> critChance(ActorId actor, CritKind kind) const;
 
+	// The same terms split into bonus and penalty (ST-13), with the same rule
+	// for the shifts. Fails for an unknown actor.
+	[[nodiscard]] std::expected<CritParts, Error> critParts(ActorId actor, CritKind kind) const;
+
 	// The cap on the total crit chance, in percent (ST-13).
 	[[nodiscard]] double critChanceCap() const { return critChanceCap_; }
 
@@ -462,7 +466,7 @@ private:
 	std::int32_t                  pendingPoints_ = 0;
 	EventSink*                    events_ = nullptr;
 	XpModifierRegistry            xpModifiers_;
-	// Replaced, never changed, so a running critChance() keeps its own.
+	// Replaced, never changed, so a running critChance() or critParts() keeps its own.
 	std::shared_ptr<const CritShiftRegistry> critShifts_ = std::make_shared<const CritShiftRegistry>();
 };
 

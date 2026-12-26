@@ -28,6 +28,7 @@ using tom::stats::breathDuration;
 using tom::stats::ContributionLedger;
 using tom::stats::critChance;
 using tom::stats::CritKind;
+using tom::stats::critParts;
 using tom::stats::CritShift;
 using tom::stats::CritShiftRegistry;
 using tom::stats::CurveInput;
@@ -560,4 +561,76 @@ TEST_CASE("setting a crit shift again replaces it; an empty owner or function is
 	CHECK_FALSE(shifts.set("Luck", CritShift{}));
 
 	CHECK(critChance(fixture.actor, fixture.table, shifts, CritKind::Physical) == 8.0);
+}
+
+TEST_CASE("shifts of both signs split into bonus and penalty, and critChance stays their sum", "[effects][crit]")
+{
+	CritFixture       fixture;
+	CritShiftRegistry shifts;
+	REQUIRE(shifts.set("Mod:A", constantShift(4.0)));
+	REQUIRE(shifts.set("Mod:B", constantShift(-3.0)));
+	REQUIRE(shifts.set("Mod:C", constantShift(2.0)));
+	REQUIRE(shifts.set("Mod:D", constantShift(-1.5)));
+
+	const auto shiftParts = shifts.parts(fixture.actor, CritKind::Physical, 5.0);
+	CHECK(shiftParts.bonus == 6.0);
+	CHECK(shiftParts.penalty == 4.5);
+
+	const auto parts = critParts(fixture.actor, fixture.table, shifts, CritKind::Physical);
+	CHECK(parts.bonus == 5.0 + 6.0);
+	CHECK(parts.penalty == 4.5);
+	CHECK(parts.ignored.empty());
+	CHECK(critChance(fixture.actor, fixture.table, shifts, CritKind::Physical) == parts.bonus - parts.penalty);
+}
+
+TEST_CASE("a negative base crit chance is a penalty", "[effects][crit]")
+{
+	CritFixture fixture;
+	fixture.table[kDex].effects["CritChancePhysical"] = namedEffect(NamedEffect::CritChancePhysical, -0.5);
+
+	const auto parts = critParts(fixture.actor, fixture.table, CritShiftRegistry{}, CritKind::Physical);
+
+	CHECK(parts.bonus == 0.0);
+	CHECK(parts.penalty == 5.0);
+}
+
+TEST_CASE("crit terms that are not finite count as 0 and are named", "[effects][crit]")
+{
+	constexpr double  kInfinity = std::numeric_limits<double>::infinity();
+	CritFixture       fixture;
+	CritShiftRegistry shifts;
+	REQUIRE(shifts.set("Mod:Inf", constantShift(kInfinity)));
+	REQUIRE(shifts.set("Mod:Minus", constantShift(-kInfinity)));
+	REQUIRE(shifts.set("Mod:NaN", constantShift(std::numeric_limits<double>::quiet_NaN())));
+	REQUIRE(shifts.set("Mod:Ok", constantShift(-2.0)));
+
+	const auto parts = critParts(fixture.actor, fixture.table, shifts, CritKind::Physical);
+
+	CHECK(parts.bonus == 5.0);
+	CHECK(parts.penalty == 2.0);
+	REQUIRE(parts.ignored.size() == 3);
+	CHECK(parts.ignored[0].owner == "Mod:Inf");
+	CHECK(parts.ignored[0].value == kInfinity);
+	CHECK(parts.ignored[1].owner == "Mod:Minus");
+	CHECK(parts.ignored[1].value == -kInfinity);
+	CHECK(parts.ignored[2].owner == "Mod:NaN");
+	CHECK(std::isnan(parts.ignored[2].value));
+}
+
+TEST_CASE("shifts get a base chance of 0 when the base crit chance is not finite", "[effects][crit]")
+{
+	CritFixture       fixture;
+	CritShiftRegistry shifts;
+	CritCalls         calls;
+	fixture.table[kDex].effects["CritChancePhysical"] =
+		namedEffect(NamedEffect::CritChancePhysical, std::numeric_limits<double>::infinity());
+	REQUIRE(shifts.set("Luck", recordingShift(calls)));
+
+	const auto parts = critParts(fixture.actor, fixture.table, shifts, CritKind::Physical);
+
+	CHECK(calls == CritCalls{ { CritKind::Physical, 0.0 } });
+	CHECK(parts.bonus == 1.0);
+	CHECK(parts.penalty == 0.0);
+	REQUIRE(parts.ignored.size() == 1);
+	CHECK(parts.ignored[0].owner.empty());
 }
