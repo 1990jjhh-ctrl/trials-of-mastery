@@ -61,9 +61,9 @@ void install(std::string_view feature, void (*installer)(const AddressLookup&), 
 
 void onDataLoaded()
 {
-	loadConfigurationAndService();
-	registerRaceChangeSinks();
 	const AddressLookup ids;
+	loadConfigurationAndService(ids);
+	registerRaceChangeSinks();
 	install("Level-up diagnostics", registerLevelUpDiagnostics, ids);
 	install("Level-up hook", installLevelUpHandling, ids);
 	install("Skill training", registerSkillIncreaseSink, ids);
