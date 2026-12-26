@@ -153,8 +153,21 @@ bool writeIndirectCall(SKSE::Trampoline& trampoline, std::uintptr_t call, std::u
 	if (!slot) {
 		return false;
 	}
-	std::uintptr_t written = 0;
-	std::memcpy(&written, reinterpret_cast<const void*>(*slot), sizeof(written));
-	return written == target;
+	return readSlot(*slot) == target;
+}
+
+bool writeSlot(std::uintptr_t slot, std::uintptr_t target)
+{
+	if (!testFailsWrite(slot)) {
+		REL::Relocation<std::uintptr_t>{ slot }.write_vfunc(0, target);
+	}
+	return readSlot(slot) == target;
+}
+
+std::uintptr_t readSlot(std::uintptr_t slot)
+{
+	std::uintptr_t held = 0;
+	std::memcpy(&held, reinterpret_cast<const void*>(slot), sizeof(held));
+	return held;
 }
 }
