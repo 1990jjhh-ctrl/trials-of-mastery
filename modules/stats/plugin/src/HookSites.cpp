@@ -12,6 +12,7 @@
 namespace tom::stats
 {
 static_assert(kNearCallJumpSize == kAbsoluteJumpLength);
+static_assert(kStubSize == sizeof(MoveToR9) + kAbsoluteJumpLength);
 
 namespace
 {
@@ -125,6 +126,13 @@ std::expected<void, std::string> checkTrampoline(SKSE::Trampoline& trampoline, s
 		}
 	}
 	return {};
+}
+
+std::uintptr_t writeStub(SKSE::Trampoline& trampoline, const MoveToR9& move, std::uintptr_t target)
+{
+	auto* const stub = static_cast<std::uint8_t*>(trampoline.allocate(kStubSize));
+	std::ranges::copy(absoluteJump(target), std::ranges::copy(move, stub).out);
+	return reinterpret_cast<std::uintptr_t>(stub);
 }
 
 bool writeNearCall(SKSE::Trampoline& trampoline, std::uintptr_t call, std::uintptr_t target)

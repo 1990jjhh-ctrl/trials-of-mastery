@@ -66,6 +66,17 @@ std::expected<CodeCall, std::string> findCallAfter(std::span<const std::uint8_t>
 	return CodeCall{ .offset = offset, .target = *target };
 }
 
+std::expected<CodeCall, std::string> findCallAfter(std::span<const std::uint8_t> code, std::uintptr_t address,
+	std::span<const std::uint8_t> prefix, std::uintptr_t target)
+{
+	const auto call = findCallAfter(code, address, prefix);
+	if (call && call->target != target) {
+		return std::unexpected(std::format("the call at + {:#x} goes to {:#x}, not to {:#x}; another plugin may have patched it",
+			call->offset, call->target, target));
+	}
+	return call;
+}
+
 std::optional<std::uintptr_t> nearCallTarget(std::span<const std::uint8_t> code, std::uintptr_t address)
 {
 	return relativeTarget(code, address, kNearCallOpcode);
@@ -74,6 +85,16 @@ std::optional<std::uintptr_t> nearCallTarget(std::span<const std::uint8_t> code,
 std::optional<std::uintptr_t> indirectCallSlot(std::span<const std::uint8_t> code, std::uintptr_t address)
 {
 	return relativeTarget(code, address, kIndirectCallOpcode);
+}
+
+std::array<std::uint8_t, kAbsoluteJumpLength> absoluteJump(std::uintptr_t target)
+{
+	static_assert(kAbsoluteJump.size() + sizeof(std::uint64_t) == kAbsoluteJumpLength);
+	std::array<std::uint8_t, kAbsoluteJumpLength> code{};
+	const std::uint64_t                           address = target;
+	std::ranges::copy(kAbsoluteJump, code.begin());
+	std::memcpy(code.data() + kAbsoluteJump.size(), &address, sizeof(address));
+	return code;
 }
 
 std::optional<std::uintptr_t> absoluteJumpTarget(std::span<const std::uint8_t> code)

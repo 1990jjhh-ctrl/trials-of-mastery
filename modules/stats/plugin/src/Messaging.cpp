@@ -3,6 +3,7 @@
 #include "ActorLifecycle.h"
 #include "AvApplier.h"
 #include "CsfSkills.h"
+#include "DamageRedirection.h"
 #include "GameConfig.h"
 #include "HookSites.h"
 #include "LevelUpHook.h"
@@ -71,6 +72,7 @@ void onDataLoaded()
 	install("Skill training", registerSkillIncreaseSink, ids);
 	install("Skill XP", installSkillXpHooks, ids);
 	install("CSF", installCsfSkillHooks, ids);
+	install("Damage redirection", installDamageRedirection, ids);
 	testRegisterCsfCommands();
 }
 

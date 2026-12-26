@@ -1,4 +1,4 @@
-// Finding the machine code a hook patches (Stats plan, G4 to G6), and
+// Finding the machine code a hook patches (Stats plan, G4 to G7), and
 // reading back what a hook wrote (G6a).
 #include "tom/stats/core/code_scan.h"
 
@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <vector>
 
+using tom::stats::absoluteJump;
 using tom::stats::absoluteJumpTarget;
 using tom::stats::CodeCall;
 using tom::stats::findAll;
@@ -67,6 +68,25 @@ TEST_CASE("a prefix without a whole near call after it gives no call", "[code_sc
 	CHECK_FALSE(findCallAfter(Bytes{ 0xB9, 0x16, 0, 0, 0 }, kAddress, kPrefix));
 }
 
+TEST_CASE("a call that must go to a target is found only if it does", "[code_scan]")
+{
+	// DoDamage's change of Health on 1.7.104 (37335 + 0x13D): mov edx, 2;
+	// movaps xmm3, xmm6; mov [rsp + 0x20], rdi; mov rcx, rbx; lea r8d,
+	// [rdx + 0x16]; call 38468.
+	const Bytes code{ 0xBA, 0x02, 0x00, 0x00, 0x00, 0x0F, 0x28, 0xDE, 0x48, 0x89, 0x7C, 0x24, 0x20, 0x48, 0x8B, 0xCB, 0x44,
+		0x8D, 0x42, 0x16, 0xE8, 0x0A, 0xB9, 0x04, 0x00 };
+	const Bytes prefix(code.begin(), code.begin() + 20);
+	CHECK(findCallAfter(code, 0x1406798FD, prefix, 0x1406C5220) == CodeCall{ .offset = 20, .target = 0x1406C5220 });
+
+	const auto redirected = findCallAfter(code, 0x1406798FD, prefix, 0x1406C5230);
+	REQUIRE_FALSE(redirected);
+	CHECK(redirected.error() ==
+		  "the call at + 0x14 goes to 0x1406c5220, not to 0x1406c5230; another plugin may have patched it");
+	// The scan's own reason stays.
+	CHECK(findCallAfter(Bytes{}, kAddress, kPrefix, kAddress).error() ==
+		  "the bytes before the call occur 0 times, not once");
+}
+
 TEST_CASE("a 32-bit displacement reaches 2 GB up and down", "[code_scan]")
 {
 	CHECK(inRel32(kAddress, kAddress));
@@ -101,6 +121,13 @@ TEST_CASE("an absolute jump gives the address after it", "[code_scan]")
 	// A jump through a pointer elsewhere.
 	jump[2] = 0x08;
 	CHECK_FALSE(absoluteJumpTarget(jump));
+}
+
+TEST_CASE("an absolute jump is built as it is read", "[code_scan]")
+{
+	CHECK(absoluteJump(0x123456789ABCDEF0) ==
+		  std::array<std::uint8_t, 14>{ 0xFF, 0x25, 0, 0, 0, 0, 0xF0, 0xDE, 0xBC, 0x9A, 0x78, 0x56, 0x34, 0x12 });
+	CHECK(absoluteJumpTarget(absoluteJump(kAddress)) == kAddress);
 }
 
 TEST_CASE("every near call to a target is found, and no other", "[code_scan]")
