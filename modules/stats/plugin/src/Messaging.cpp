@@ -1,6 +1,7 @@
 #include "Messaging.h"
 
 #include "ActorLifecycle.h"
+#include "AvApplier.h"
 #include "CsfSkills.h"
 #include "GameConfig.h"
 #include "HookSites.h"
@@ -62,6 +63,7 @@ void install(std::string_view feature, void (*installer)(const AddressLookup&), 
 void onDataLoaded()
 {
 	const AddressLookup ids;
+	install("AvDelta log", prepareAvDeltaLog, ids);
 	loadConfigurationAndService(ids);
 	install("Race changes", registerRaceChangeSinks, ids);
 	install("Level-up diagnostics", registerLevelUpDiagnostics, ids);

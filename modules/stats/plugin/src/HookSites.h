@@ -37,6 +37,7 @@ inline constexpr REL::ID kUiGetSingleton{ 400327 };
 inline constexpr REL::ID kPlayerGetSingleton{ 403521 };
 inline constexpr REL::ID kActorGetLevel{ 37334 };
 inline constexpr REL::ID kLookupActorValueByName{ 27203 };
+inline constexpr REL::ID kGetActorValueModifier{ 38469 };
 inline constexpr REL::ID kSkillIncreaseGetEventSource{ 40320 };
 inline constexpr REL::ID kLevelIncreaseGetEventSource{ 40319 };
 // BSTEventSource::AddEventSink() grows an array through the MemoryManager's
