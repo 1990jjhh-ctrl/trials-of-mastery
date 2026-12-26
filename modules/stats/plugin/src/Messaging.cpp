@@ -75,6 +75,7 @@ void onDataLoaded()
 	install("CSF", installCsfSkillHooks, ids);
 	install("Damage redirection", installDamageRedirection, ids);
 	install("Physical crits", installPhysicalCrits, ids);
+	install("Spell crits", installSpellCrits, ids);
 	testRegisterCsfCommands();
 }
 

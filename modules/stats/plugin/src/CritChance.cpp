@@ -6,6 +6,7 @@
 #include "tom/stats/core/code_scan.h"
 #include "tom/stats/core/effects.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -13,8 +14,10 @@
 #include <exception>
 #include <expected>
 #include <format>
+#include <limits>
 #include <mutex>
 #include <optional>
+#include <random>
 #include <set>
 #include <span>
 #include <string>
@@ -38,9 +41,32 @@ constexpr std::size_t kHitCritScanLength = 0x4F9;
 // before the last perk entry call that changes the chance.
 constexpr std::array<std::uint8_t, 8> kLastPerkCallPrefix{ 0x48, 0x8B, 0xD3, 0xB9, 0x11, 0x00, 0x00, 0x00 };
 
+// ActiveEffect::AdjustForPerks(caster, target), and the one of the dual
+// effects, which calls it.
+constexpr REL::ID kAdjustForPerks{ 34053 };
+constexpr REL::ID kDualAdjustForPerks{ 34316 };
+
 using HandleEntryPoint = void (*)(std::uint32_t, RE::Actor*, RE::TESObjectWEAP*, RE::Actor*, float*);
 // The target of the replaced call. Set before the call is patched.
 HandleEntryPoint g_handleEntryPoint = nullptr;
+
+using AdjustForPerks = void (*)(RE::ActiveEffect*, RE::TESObjectREFR*, RE::MagicTarget*);
+// The classes of the effects that can take Health. Their virtual tables begin
+// with AdjustForPerks.
+enum class EffectClass : std::size_t
+{
+	ValueModifier,
+	Accumulating,
+	Peak,
+	Dual,
+};
+constexpr std::size_t kEffectClasses = 4;
+// The functions the hooks replaced, by class. Set before the virtual tables
+// are patched.
+std::array<AdjustForPerks, kEffectClasses> g_adjustForPerks{};
+// Set once every class is hooked. Until then, the replacements only call the
+// functions they replaced, so hooks installed in part change nothing.
+std::atomic<bool> g_spellCritsInstalled{ false };
 
 std::string_view kindText(CritKind kind)
 {
@@ -57,6 +83,7 @@ struct ActorCrit
 {
 	CritParts parts;
 	double    cap = 0.0;
+	double    spellMultiplier = 1.0;
 };
 
 // Whether this is the first call for the kind and the owner in this session.
@@ -102,7 +129,7 @@ std::optional<ActorCrit> critOf(RE::FormID actor, CritKind kind)
 		if (!service.hasActor(actor)) {
 			return std::nullopt;
 		}
-		return ActorCrit{ .parts = service.critParts(actor, kind).value_or(CritParts{}), .cap = service.critChanceCap() };
+		return ActorCrit{ .parts = service.critParts(actor, kind).value_or(CritParts{}), .cap = service.critChanceCap(), .spellMultiplier = service.spellCritMultiplier() };
 	}).value_or(std::nullopt);
 	if (crit) {
 		logIgnoredTerms(crit->parts, kind, actor);
@@ -185,6 +212,149 @@ std::expected<std::size_t, std::string> hookHitCrit(const AddressLookup& ids)
 	return found->offset;
 }
 
+// Whether the effect takes Health from someone other than its caster.
+bool damagesHealth(const RE::ValueModifierEffect& effect, const RE::Actor& caster, RE::MagicTarget& target)
+{
+	const auto* const base = effect.GetBaseObject();
+	return effect.actorValue == RE::ActorValue::kHealth && base != nullptr && base->IsDetrimental() &&
+	       effect.magnitude > 0.0F && target.GetTargetStatsObject() != &caster;
+}
+
+// Whether the effect comes from a spell or a staff cast from a hand. Hazards,
+// the crit effects of weapons and what the game casts by itself have another
+// casting source; weapon enchantments, poisons and scrolls are other types of
+// magic items. The area effects of an explosion, as of Fireball or a rune, have
+// the left hand as their source, whichever hand cast the spell.
+bool isCastFromHand(const RE::ActiveEffect& effect)
+{
+	using Source = RE::MagicSystem::CastingSource;
+	using Type = RE::MagicSystem::SpellType;
+	if (effect.spell == nullptr ||
+		(effect.castingSource != Source::kLeftHand && effect.castingSource != Source::kRightHand)) {
+		return false;
+	}
+	const auto type = effect.spell->GetSpellType();
+	return type == Type::kSpell || type == Type::kStaffEnchantment;
+}
+
+// A random number from 0 up to 100.
+double rollPercent()
+{
+	thread_local std::mt19937              generator{ std::random_device{}() };
+	std::uniform_real_distribution<double> distribution{ 0.0, 100.0 };
+	return distribution(generator);
+}
+
+// Multiplies the Health damage of the effect, which it deals at once or at
+// every tick. Leaves it as it is if a float cannot hold the product.
+void multiplyHealthDamage(RE::ValueModifierEffect& effect, EffectClass effectClass, double multiplier)
+{
+	const double magnitude = effect.magnitude * multiplier;
+	if (magnitude > (std::numeric_limits<float>::max)()) {
+		return;
+	}
+	effect.magnitude = static_cast<float>(magnitude);
+	if (effectClass != EffectClass::Dual) {
+		return;
+	}
+	// A dual effect changes its second value, such as Stamina for frost, by
+	// the magnitude times this weight. Only Health damage crits (ST-13).
+	auto& dual = static_cast<RE::DualValueModifierEffect&>(effect);
+	if (dual.GetAdditionalActorValue() != RE::ActorValue::kHealth) {
+		dual.secondaryAVWeight = static_cast<float>(dual.secondaryAVWeight / multiplier);
+	}
+}
+
+// Rolls the crit of a new effect, whose perks are applied.
+void rollSpellCrit(RE::ValueModifierEffect& effect, EffectClass effectClass, const RE::Actor& caster,
+	RE::MagicTarget& target)
+{
+	if (!damagesHealth(effect, caster, target) || !isCastFromHand(effect)) {
+		return;
+	}
+	const auto crit = critOf(caster.GetFormID(), CritKind::Magic);
+	if (!crit) {
+		return;
+	}
+	if (rollPercent() < totalCritChance(0.0, crit->parts, 1.0, crit->cap)) {
+		multiplyHealthDamage(effect, effectClass, crit->spellMultiplier);
+	}
+}
+
+// Replaces AdjustForPerks of the class.
+template <EffectClass Class>
+void adjustForPerks(RE::ActiveEffect* effect, RE::TESObjectREFR* casterReference, RE::MagicTarget* target)
+{
+	g_adjustForPerks[std::to_underlying(Class)](effect, casterReference, target);
+	const auto* const caster = casterReference != nullptr ? casterReference->As<RE::Actor>() : nullptr;
+	if (g_spellCritsInstalled && caster != nullptr && target != nullptr) {
+		guarded(CritKind::Magic,
+			[&] { rollSpellCrit(static_cast<RE::ValueModifierEffect&>(*effect), Class, *caster, *target); });
+	}
+}
+
+// A virtual table to patch, in the order of EffectClass.
+struct EffectTable
+{
+	std::string_view name;
+	REL::ID          table;
+	REL::ID          target;
+	AdjustForPerks   replacement;
+};
+constexpr std::array<EffectTable, kEffectClasses> kEffectTables{
+	EffectTable{ "ValueModifierEffect", REL::ID{ 206143 }, kAdjustForPerks, &adjustForPerks<EffectClass::ValueModifier> },
+	EffectTable{ "AccumulatingValueModifierEffect", REL::ID{ 205803 }, kAdjustForPerks,
+		&adjustForPerks<EffectClass::Accumulating> },
+	EffectTable{ "PeakValueModifierEffect", REL::ID{ 206014 }, kAdjustForPerks, &adjustForPerks<EffectClass::Peak> },
+	EffectTable{ "DualValueModifierEffect", REL::ID{ 205876 }, kDualAdjustForPerks, &adjustForPerks<EffectClass::Dual> },
+};
+
+// "SomePlugin.dll + 0x1234" for an address in a loaded module.
+std::string moduleOffset(std::uintptr_t address)
+{
+	REX::W32::MEMORY_BASIC_INFORMATION region{};
+	std::array<char, 260>              path{};
+	if (REX::W32::VirtualQuery(reinterpret_cast<const void*>(address), &region, sizeof(region)) == 0 ||
+		region.allocationBase == nullptr ||
+		REX::W32::GetModuleFileNameA(static_cast<REX::W32::HMODULE>(region.allocationBase), path.data(),
+			static_cast<std::uint32_t>(path.size() - 1)) == 0) {
+		return std::format("{:#x}, in no module", address);
+	}
+	const std::string_view file{ path.data() };
+	return std::format("{} + {:#x}", file.substr(file.find_last_of('\\') + 1),
+		address - reinterpret_cast<std::uintptr_t>(region.allocationBase));
+}
+
+// Checks that every class has the game's function, then replaces them all.
+std::expected<void, std::string> hookEffectTables(const AddressLookup& ids)
+{
+	std::array<REL::ID, kEffectClasses + 2> needed{ kAdjustForPerks, kDualAdjustForPerks };
+	std::ranges::transform(kEffectTables, needed.begin() + 2, &EffectTable::table);
+	if (const auto known = ids.require(needed); !known) {
+		return known;
+	}
+	for (std::size_t i = 0; i < kEffectClasses; ++i) {
+		const auto& table = kEffectTables[i];
+		const auto  target = ids.find(table.target).value_or(0);
+		const auto  held = testHidesSite(table.table.id()) ? 0 : readSlot(ids.find(table.table).value_or(0));
+		if (held != target) {
+			return std::unexpected(std::format("AdjustForPerks of {} ({}) is {}, not the game's {}", table.name,
+				table.table.id(), moduleOffset(held), table.target.id()));
+		}
+		g_adjustForPerks[i] = reinterpret_cast<AdjustForPerks>(target);
+	}
+	for (const auto& table : kEffectTables) {
+		if (!writeSlot(ids.find(table.table).value_or(0), reinterpret_cast<std::uintptr_t>(table.replacement))) {
+			return std::unexpected(std::format(
+				"AdjustForPerks of {} ({}) could not be replaced; the ones replaced before it only call the game's "
+				"functions",
+				table.name, table.table.id()));
+		}
+	}
+	g_spellCritsInstalled = true;
+	return {};
+}
+
 // Whether there is a stats service; without one, logs that `what` is off.
 bool hasService(std::string_view what)
 {
@@ -197,6 +367,7 @@ bool hasService(std::string_view what)
 }
 
 constexpr std::string_view kPhysicalOff = "weapons keep the game's crit chance";
+constexpr std::string_view kSpellsOff = "spells do not crit";
 }
 
 void installPhysicalCrits(const AddressLookup& ids)
@@ -211,5 +382,22 @@ void installPhysicalCrits(const AddressLookup& ids)
 	}
 	SKSE::log::info("Crit chance: hooked the last perk entry call for the chance at {} + {:#x}; installed on thread {}",
 		kHitCrit.id(), *offset, REX::W32::GetCurrentThreadId());
+}
+
+void installSpellCrits(const AddressLookup& ids)
+{
+	if (!hasService(kSpellsOff)) {
+		return;
+	}
+	if (const auto hooked = hookEffectTables(ids); !hooked) {
+		SKSE::log::error("Crit chance: {}; {} this session", hooked.error(), kSpellsOff);
+		return;
+	}
+	std::string names;
+	for (const auto& table : kEffectTables) {
+		names += std::format("{}{} ({})", names.empty() ? "" : ", ", table.name, table.table.id());
+	}
+	SKSE::log::info("Crit chance: replaced AdjustForPerks, the game's own until now, of {}; installed on thread {}", names,
+		REX::W32::GetCurrentThreadId());
 }
 }
