@@ -6,6 +6,7 @@
 #include "Serialization.h"
 #include "TestHooks.h"
 
+#include <exception>
 #include <string_view>
 
 namespace
@@ -34,14 +35,12 @@ void turnOff(std::string_view what, std::string_view reason)
 	SKSE::log::critical("{}: {}. The whole module is off this session; the stats in a save are kept unread", what,
 		reason);
 }
-}
 
-SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
+// Whether SKSE keeps the plugin loaded.
+bool load(const SKSE::LoadInterface& skse)
 {
-	// Opens Documents/My Games/Skyrim Special Edition/SKSE/<plugin name>.log.
-	SKSE::Init(a_skse);
 	SKSE::log::info("{} {} loading on Skyrim {}", SKSE::GetPluginName(),
-		SKSE::GetPluginVersion().string("."), a_skse->RuntimeVersion().string("."));
+		SKSE::GetPluginVersion().string("."), skse.RuntimeVersion().string("."));
 	tom::stats::testLogBuild();
 	if (const auto library = tom::stats::checkGameAddressLibrary(); !library) {
 		turnOff("The Address Library cannot be used", library.error());
@@ -59,4 +58,19 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	}
 	tom::stats::registerSerialization();
 	return true;
+}
+}
+
+SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
+{
+	// Opens Documents/My Games/Skyrim Special Edition/SKSE/<plugin name>.log.
+	SKSE::Init(a_skse);
+	// Nothing may escape into SKSE. load() registers for the messages last, so
+	// an exception, such as when memory runs out, leaves nothing half on.
+	try {
+		return load(*a_skse);
+	} catch (const std::exception& error) {
+		turnOff("The plugin could not be set up", error.what());
+		return true;
+	}
 }
