@@ -1273,6 +1273,14 @@ Not covered:
   - at a difficulty other than Adept, the logged damage is after the difficulty multiplier and the split follows it;
   - manual checks, run by the user by hand, since the bridge could not bring them about in S4: a frostbite spider's bite, a weapon poison applied by an NPC and a poison trap are not redirected; drowning is not redirected; a split hit that kills the player kills as usual; an arrow hit is split as physical.
 - **Depends on:** G3, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). S4 is done ([S4 result](#s4-result)). The share depends on OQ-6.
+- **Status:** merged (#75, 9645c78; head fd433c0), 2026-12-26. Below, *seen* means in the runs of [G7.md](../../modules/stats/tests/ingame/G7.md), *read* means in the code of Skyrim 1.7.104.
+  - Its open technical points are answered in #75's description, "Open technical points of the plan", each marked as seen or read. The lethal split hit, share 1, Dual and Absorb effects and creature poison were seen; projectiles, combat overhauls and the 1.6.x IDs were read only.
+  - User decisions of 2026-12-26, with the technical reasons; what the player sees is in the PRD:
+    - Kill moves stay vanilla, with no extra hook ([ST-11](PRD.md#73-effects)). The kill move idles have the condition `ShouldAttackKill`, whose function (38559) computes the attacker's next hit after the difficulty but without the split. Read in the code and in `Skyrim.esm`, not seen ([G7.md, Observed](../../modules/stats/tests/ingame/G7.md#observed)).
+    - Each split restarts the regeneration delay of the pool it takes from, like any loss: 38468 applies `fDamagedStaminaRegenDelay` or `fDamagedMagickaRegenDelay` (both 1.0 in the exe). Read, not seen, since regeneration was meant to be 0 in the runs. To be weighed when the share curve is set ([PRD §10](PRD.md#10-open-questions), OQ-6, still open).
+    - Reflected melee damage and Health effects with the Recover flag stay unsplit ([ST-11](PRD.md#73-effects)). Neither reaches a hooked call with a mark: Recover-flag effects go from `ModifyActorValue` (35086+0x2CC) straight to 38468, past `DoDamage`. Read.
+  - In game: all five runs passed on 0428ead; the DLLs of the head differ from the ones that ran only in four source line numbers of log calls ([G7.md, Observed](../../modules/stats/tests/ingame/G7.md#observed)). Still open for the user: the [manual checks](../../modules/stats/tests/ingame/G7.md#manual-checks). Not forced: [G7.md, Not forced](../../modules/stats/tests/ingame/G7.md#not-forced). 1.6.x is untested.
+  - Unexplained, seen: in the lethal step of run 1, the hits at low Health were 3 instead of 6, before the difficulty multiplier and the hook, so the cause lies before the redirection.
 
 #### G7a END fall damage mitigation
 
