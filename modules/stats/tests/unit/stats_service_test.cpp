@@ -5,6 +5,8 @@
 #include "stats_service_fixture.h"
 
 #include "tom/stats/core/actor_stats.h"
+#include "tom/stats/core/config/tables.h"
+#include "tom/stats/core/curve.h"
 #include "tom/stats/core/effects.h"
 #include "tom/stats/core/stat_registry.h"
 
@@ -18,12 +20,16 @@ using tom::stats::ActorStats;
 using tom::stats::AvDelta;
 using tom::stats::AvDeltasByActor;
 using tom::stats::ContributionLedger;
+using tom::stats::Effect;
 using tom::stats::FreePoints;
 using tom::stats::initStat;
 using tom::stats::kRaceAdjustmentKey;
+using tom::stats::LinearCurve;
+using tom::stats::NamedEffect;
 using tom::stats::StatReading;
 using tom::stats::StatsService;
 using tom::stats::StatValue;
+using tom::stats::Tables;
 
 using namespace service_test;
 
@@ -72,6 +78,21 @@ TEST_CASE("reads of an unknown actor or stat fail", "[stats_service]")
 	CHECK_FALSE(stats.read(kNpc, kLuck));
 	CHECK_FALSE(stats.learningBonus(kPlayer));
 	CHECK_FALSE(stats.damageRedirectionShare(kPlayer));
+}
+
+TEST_CASE("each actor has the damage redirection share of its own stats", "[stats_service][redirection]")
+{
+	Tables withShare = tables();
+	withShare.stats[kEnd].effects["DamageRedirection"] =
+		Effect{ .target = NamedEffect::DamageRedirection, .curve = LinearCurve{ .a = 0.05, .b = 0.0 } };
+	StatsService stats({}, withShare, kPlayer);
+	REQUIRE(stats.addActor(kPlayer, "ImperialRace"));
+	REQUIRE(stats.addActor(kNpc, "ImperialRace"));
+
+	REQUIRE(stats.setModifier(kNpc, kEnd, "Test", 10));
+
+	CHECK(stats.damageRedirectionShare(kPlayer) == 0.0);
+	CHECK(stats.damageRedirectionShare(kNpc) == 0.5);
 }
 
 TEST_CASE("a stat registered mid-game starts at its default base", "[stats_service][registered]")
