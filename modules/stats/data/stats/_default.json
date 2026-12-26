@@ -138,6 +138,26 @@
           "b": 0
         },
         "_todo": "TODO(OQ-11): placeholder END resistance to poison, assumed in percent points of PoisonResist"
+      },
+      "FallDamageMitigation": {
+        "named": "FallDamageMitigation",
+        "curve": {
+          "curve": "asymptotic",
+          "S": 0,
+          "E": 0.25,
+          "c": 0.01
+        },
+        "_todo": "TODO(OQ-11): placeholder fall damage mitigation, assumed as the fraction of the fall damage taken off (0.1 is 10 %)"
+      },
+      "BreathDuration": {
+        "named": "BreathDuration",
+        "curve": {
+          "curve": "asymptotic",
+          "S": 0,
+          "E": 0.5,
+          "c": 0.01
+        },
+        "_todo": "TODO(OQ-11): placeholder breath duration, assumed as the fraction added to the vanilla breath time (0.1 is 10 % longer)"
       }
     }
   },

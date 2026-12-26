@@ -30,6 +30,7 @@ using nlohmann::json;
 using tom::stats::ActorStats;
 using tom::stats::ActorValueTarget;
 using tom::stats::baseCritChance;
+using tom::stats::breathDuration;
 using tom::stats::buildTables;
 using tom::stats::ContributionLedger;
 using tom::stats::CritKind;
@@ -37,6 +38,7 @@ using tom::stats::CurveInput;
 using tom::stats::Diagnostic;
 using tom::stats::entryValidator;
 using tom::stats::evaluate;
+using tom::stats::fallDamageMitigation;
 using tom::stats::folderName;
 using tom::stats::initStat;
 using tom::stats::MergedTables;
@@ -334,6 +336,20 @@ TEST_CASE("the shipped END adds a smaller resistance to poison to CON's (ST-11)"
 	CHECK(fromEnd > 0.0);
 	CHECK(fromEnd < fromCon);
 	CHECK(resistanceAt(10, 10) == Approx(fromCon + fromEnd));
+}
+
+TEST_CASE("the shipped fall damage mitigation and breath duration grow with END from 0 at its default base (ST-11)", "[tables][data]")
+{
+	const auto   tables = builtShipped();
+	const StatId end{ "END" };
+	ActorStats   actor;
+	initStat(actor, end, 10);
+	CHECK(fallDamageMitigation(actor, tables.stats) == 0.0);
+	CHECK(breathDuration(actor, tables.stats) == 0.0);
+
+	actor.values[end].accumulated = 10;
+	CHECK(fallDamageMitigation(actor, tables.stats) > 0.0);
+	CHECK(breathDuration(actor, tables.stats) > 0.0);
 }
 
 TEST_CASE("the shipped crit effects follow the effective DEX (ST-13)", "[tables][data]")
