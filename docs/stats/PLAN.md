@@ -1234,6 +1234,7 @@ Not covered:
 - **Interfaces:**
   - Uses G6a's `AddressLookup` ([HookSites.h](../../modules/stats/plugin/src/HookSites.h)) to check the IDs before the first call that would look them up, as G6a's installs do, and G6a's failure file to force failures in the test build.
   - Checks the IDs of `RE::PlayerCharacter::GetSingleton()`, `RE::TESForm::LookupByID()` and `RE::ActorValueList::LookupActorValueByName()` (27203) before the module reads a save and before anything is installed, so that nothing is half on. What is off when one is missing is in [§8](PRD.md#8-constraints) (user decisions, 2026-12-26).
+  - Registers both race-change sinks or neither: if only one can be registered, both stay off (user decision, 2026-12-26). What that means for race changes is in [ST-3](PRD.md#71-stats).
   - Takes the follow-ups of #71 that name it ([G6a](#g6a-failed-hook-installs-are-only-logged), follow-ups).
 - **Open technical points**, not user decisions. The task decides each with evidence and reports it in its pull request; it raises with the user what D9 and §8 do not settle:
   - What is off when each lookup fails. Without the data handler the configuration cannot load, so the session runs without stats ([§8](PRD.md#8-constraints)). An AvDelta that cannot be applied while the IDs checked up front are present (see Interfaces) is logged and skipped, and the service keeps its contribution (D9, extended to G3). For race-change sinks that cannot be registered, see [ST-3](PRD.md#71-stats).
