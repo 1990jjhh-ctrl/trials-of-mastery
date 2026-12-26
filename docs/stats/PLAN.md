@@ -384,6 +384,9 @@ All Phase 2 tasks are checked by `unit` tests in `tom_stats_core_tests`. Expecte
   - The default entries are relative, the PRD's default for named effects (ST-9), with placeholder curves marked `TODO(OQ-11)` (END) and `TODO(OQ-12)` (PER). What each value means in the game (a share of the fall damage taken off, a breath factor or seconds, a range in game units) is part of those questions: C5b does not pick it silently, each placeholder's `TODO` names the unit it assumes, and G7a, G7b and G11 raise it with the user before they start.
 - **Verification:** `unit`: the three names parse and an unknown name is still rejected; the schema accepts them; the default tables load with the new entries and log their `TODO(OQ-11)` and `TODO(OQ-12)` markers; each accessor returns the curve value for an actor and fails for an unknown one; `critMultiplier` is rejected on another effect, below 1 or not finite, and `spellCritMultiplier()` gives the highest factor of the active stats, ignores a dormant one, and gives 1 when no stat sets one; END's and CON's `PoisonResist` contributions add up in the ledger.
 - **Depends on:** C5, C7. It shares the service files with C7a and C8, so it runs after them. Placeholder values depend on OQ-2, OQ-11 and OQ-12.
+- **Status:** merged (#78, de0f102; head 2e7172e), 2026-12-26. The placeholders and the units they assume are in [_default.json](../../modules/stats/data/stats/_default.json), each entry's `_todo`.
+  - For G7a, G7b and G11: the three values are not clamped, and with their relative curves they are negative below the default base. What such values should do is OQ-14, open with the user; these tasks do not settle it.
+  - For patches of the stats file: a patch that turns DEX's `CritChanceMagic` entry into another effect must set `critMultiplier` to `null`, since the reader rejects it on any other effect ([tables.cpp](../../modules/stats/core/src/config/tables.cpp), `critMultiplier()`).
 
 #### C6 Training, checks and XP modifiers
 
@@ -1294,15 +1297,15 @@ Not covered:
 - **Covers:** ST-11 (fall damage mitigation).
 - **Interfaces:** the hook S10 finds. The candidate from the [S4 result](#s4-result) is the call of `DoDamage` at 37998+0xC7, where fall damage arrives with no attacker: the replacement scales the damage by the actor's `fallDamageMitigation` (C5b) and calls the original target. Fall damage is not redirected (ST-11, G7), so G7 leaves it alone; G7a changes only its amount. It finds its site by a scan, logs it and stays off for the session if the site is not found ([D9](#decisions-taken)), and follows G1's thread rule for values needed at once (assumption 15; S4 saw fall damage on a worker thread).
 - **Verification:** `in-game` plus `log`: a fall from `setpos z` +1000 logs the damage before and after the mitigation, and Health drops by the mitigated amount (S4: 118.967 unmitigated at Adept); with END at its default base the damage is unchanged; with skyrim-acrobatics-ng loaded, the result S10 records holds. Manual check, run by the user by hand: a real jump from a height.
-- **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). The curve and the value's unit depend on OQ-11.
+- **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). The curve and the value's unit depend on OQ-11, and what END below the default base gives depends on OQ-14.
 
 #### G7b END breath duration
 
 - **Goal:** change how long an actor can hold its breath before drowning by its breath duration (C5b).
 - **Covers:** ST-11 (breath duration).
 - **Interfaces:** the hook or value S10 finds for the time under water; drowning damage (37348) is not redirected (G7). It reads `breathDuration` (C5b), finds its site the way S10 describes, logs it and stays off for the session if it is not found ([D9](#decisions-taken)), and follows G1's thread rule (assumption 15).
-- **Verification:** `in-game` plus `log`: under water, the time until the first drowning damage changes with END as the curve says and is the vanilla time at the default base; it resets on surfacing. Manual check, run by the user by hand if the bridge cannot dive: swimming under water until drowning starts, with a low and a high END.
-- **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). The curve and the value's unit depend on OQ-11.
+- **Verification:** `in-game` plus `log`: under water, the time until the first drowning damage changes with END as the curve says and is the vanilla time at the default base; it resets on surfacing. Manual check, run by the user by hand if the bridge cannot dive: swimming under water until drowning starts, with a low and a high END at or above the default base; what END below it gives is OQ-14.
+- **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). The curve and the value's unit depend on OQ-11, and what END below the default base gives depends on OQ-14.
 
 #### G8 DEX crit chance
 
@@ -1390,7 +1393,7 @@ Three tasks, all after C7a, each **parallel**. Each hook calls `StatsService::ch
 - **Covers:** ST-13a.
 - **Interfaces:** the cue and the detection of sneaking NPCs that S9 finds and the user picks (OQ-12). It reads `sneakRevealRange` (C5b) of the player, adds the cue when a sneaking NPC comes within the range (and in line of sight, if OQ-12 asks for it) and removes it when the NPC stops sneaking, leaves the range or unloads. It needs no value inside a game computation, so it follows G1's thread rule (assumption 15). Without an ESP ([§8](PRD.md#8-constraints)).
 - **Verification:** `in-game` plus `log`: a sneaking NPC (made to sneak the way S9 records) gets the cue inside the range and loses it outside, when it stops sneaking and after a cell change; a non-sneaking NPC never gets it; the range follows PER. Manual check, run by the user by hand: the cue looks as OQ-12 decides, with and without SkyUI.
-- **Depends on:** S9, C5b, G1. The cue, the range curve and line of sight depend on OQ-12.
+- **Depends on:** S9, C5b, G1. The cue, the range curve and line of sight depend on OQ-12, and what PER below the default base gives depends on OQ-14.
 
 ### Phase 5: Stat box UI
 
