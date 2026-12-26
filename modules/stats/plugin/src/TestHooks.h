@@ -17,7 +17,7 @@ class Actor;
 
 namespace tom::stats
 {
-// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G6b.md). Only a
+// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G7.md). Only a
 // test build has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in
 // every other build they do nothing (NoTestHooks.cpp).
 
@@ -56,7 +56,11 @@ void testLogSkillXpGrant(const SkillXpAward& award);
 // "increment <skill ID> <count>". Two more change the stats service, as the
 // API (A1) will: "modifier <stat> <amount>" sets a modifier on the player's
 // stat, and "skillxp <skill key> <m>" an XP modifier on the skill's XP, each
-// under the test's key; an amount of 0 undoes it. The skyrim-mcp bridge can neither call
+// under the test's key; an amount of 0 undoes it. Three are for the damage
+// redirection: "place <NPC form ID> <count>" places NPCs at the player and logs
+// their reference IDs, "npc <reference ID> <amount>" gives an NPC stats, if it
+// has none, and sets the test's modifier on its END, and "difficulty player
+// <0 to 5>" sets the difficulty the menu sets. The skyrim-mcp bridge can neither call
 // CSF's interface nor open the console, but it can close a menu. Call once,
 // at kDataLoaded.
 void testRegisterCsfCommands();

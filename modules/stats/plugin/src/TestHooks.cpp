@@ -57,6 +57,7 @@ const std::string kTestKey{ "TrialsOfMasteryStatsTest:G2" };
 const StatId kStr{ "STR" };
 const StatId kDex{ "DEX" };
 const StatId kCon{ "CON" };
+const StatId kEnd{ "END" };
 
 // What the test change did, for the log.
 struct TestChange
@@ -120,9 +121,11 @@ void applyTestChangeIfAsked()
 }
 
 // The verbs of kTestCsfFile.
-constexpr std::array<std::string_view, 4> kTestVerbs{ "advance", "increment", "modifier", "skillxp" };
+constexpr std::array<std::string_view, 7> kTestVerbs{ "advance", "increment", "modifier", "skillxp", "place", "npc",
+	"difficulty" };
 
-// One line of kTestCsfFile; `skill` is the stat for "modifier".
+// One line of kTestCsfFile; `skill` is the stat for "modifier", a form ID for
+// "place" and "npc", and "player" for "difficulty".
 struct CsfCommand
 {
 	std::string verb;
@@ -140,7 +143,7 @@ bool convertible(const CsfCommand& command)
 	if (command.verb == "advance") {
 		return std::isfinite(command.amount) && std::abs(command.amount) <= (std::numeric_limits<float>::max)();
 	}
-	if (command.verb == "modifier") {
+	if (command.verb == "modifier" || command.verb == "npc") {
 		return command.amount >= (std::numeric_limits<std::int32_t>::min)() &&
 		       command.amount <= (std::numeric_limits<std::int32_t>::max)() &&
 		       std::trunc(command.amount) == command.amount;
@@ -163,8 +166,8 @@ std::vector<CsfCommand> readCsfCommands()
 			std::ranges::find(kTestVerbs, command.verb) == kTestVerbs.end()) {
 			SKSE::log::error(
 				"Test CSF command \"{}\": not \"advance <skill> <magnitude>\", "
-				"\"increment <skill> <count>\", \"modifier <stat> <amount>\" or \"skillxp <skill key> <m>\"; "
-				"skipped",
+				"\"increment <skill> <count>\", \"modifier <stat> <amount>\", \"skillxp <skill key> <m>\", "
+				"\"place <NPC> <count>\", \"npc <reference> <amount>\" or \"difficulty player <0 to 5>\"; skipped",
 				line);
 			continue;
 		}
@@ -213,8 +216,95 @@ void runSkillXpCommand(const CsfCommand& command)
 	SKSE::log::info("Test command: skillxp {} {} set", command.skill, command.amount);
 }
 
+// The whole text as a number in the base, or nullopt.
+template <class Number>
+std::optional<Number> numberIn(std::string_view text, int base)
+{
+	Number     value{};
+	const auto end = text.data() + text.size();
+	const auto read = std::from_chars(text.data(), end, value, base);
+	if (read.ec != std::errc{} || read.ptr != end) {
+		return std::nullopt;
+	}
+	return value;
+}
+
+// The form with the ID the command names, or nullptr and a log line.
+template <class Form>
+Form* commandForm(const CsfCommand& command)
+{
+	const auto  id = numberIn<RE::FormID>(command.skill, 16);
+	auto* const form = id ? RE::TESForm::LookupByID<Form>(*id) : nullptr;
+	if (form == nullptr) {
+		SKSE::log::error("Test command: {} {}: no such form", command.verb, command.skill);
+	}
+	return form;
+}
+
+// Places NPCs at the player and logs their reference IDs, which the console
+// commands of the check need.
+void runPlaceCommand(const CsfCommand& command)
+{
+	auto* const base = commandForm<RE::TESNPC>(command);
+	for (double placed = 0.0; base != nullptr && placed < command.amount; ++placed) {
+		const auto reference = RE::PlayerCharacter::GetSingleton()->PlaceObjectAtMe(base, false);
+		SKSE::log::info("Test command: placed {} \"{}\" as {:08X}", command.skill, base->GetName(),
+			reference ? reference->GetFormID() : 0);
+	}
+}
+
+// Gives the NPC stats, where the API (A1) will later do it, and sets the
+// modifier of its END under kTestKey.
+void runNpcCommand(const CsfCommand& command)
+{
+	const auto* const actor = commandForm<RE::Actor>(command);
+	if (actor == nullptr) {
+		return;
+	}
+	const auto* const race = actor->GetRace();
+	const std::string raceId = race != nullptr ? race->GetFormEditorID() : "";
+	const ActorId     id = actor->GetFormID();
+	const auto        change = withService([&](StatsService& service) {
+		TestChange result;
+		if (!service.hasActor(id)) {
+			record(result, id, service.addActor(id, raceId), "stats");
+		}
+		record(result, id,
+			service.setModifier(id, kEnd, kTestKey, static_cast<std::int32_t>(command.amount)), "END modifier");
+		return result;
+	});
+	if (!change || !change->errors.empty()) {
+		SKSE::log::error("Test command: npc {:08X} not set: {}", id, change ? change->errors.front() : "no stats service");
+		return;
+	}
+	SKSE::log::info("Test command: npc {:08X} \"{}\" of race {} has stats, END modifier {}", id, actor->GetName(), raceId,
+		command.amount);
+	applyAvDeltas("test command", change->deltas);
+}
+
+void runDifficultyCommand(const CsfCommand& command)
+{
+	constexpr double kLegendary = 5.0;
+	auto&            difficulty = RE::PlayerCharacter::GetSingleton()->GetGameStatsData().difficulty;
+	const auto       before = difficulty;
+	difficulty = static_cast<std::int32_t>((std::min)(command.amount, kLegendary));
+	SKSE::log::info("Test command: difficulty {} -> {}", before, difficulty);
+}
+
 void runCsfCommand(const CsfCommand& command)
 {
+	if (command.verb == "place") {
+		runPlaceCommand(command);
+		return;
+	}
+	if (command.verb == "npc") {
+		runNpcCommand(command);
+		return;
+	}
+	if (command.verb == "difficulty") {
+		runDifficultyCommand(command);
+		return;
+	}
 	if (command.verb == "modifier") {
 		runModifierCommand(command);
 		return;
@@ -290,19 +380,6 @@ struct Failures
 	std::set<std::pair<std::uint64_t, std::uintptr_t>> writes;
 	bool                                               skillIds = false;
 };
-
-// The whole text as a number in the base, or nullopt.
-template <class Number>
-std::optional<Number> numberIn(std::string_view text, int base)
-{
-	Number     value{};
-	const auto end = text.data() + text.size();
-	const auto read = std::from_chars(text.data(), end, value, base);
-	if (read.ec != std::errc{} || read.ptr != end) {
-		return std::nullopt;
-	}
-	return value;
-}
 
 // Adds what one line asks for; false if it is not one of the lines.
 bool addFailure(Failures& failures, const std::string& line)
