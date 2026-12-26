@@ -32,6 +32,7 @@ inline constexpr std::size_t kIndirectCallPointerSize = 8;
 namespace library_ids
 {
 inline constexpr REL::ID kDataHandlerGetSingleton{ 400269 };
+inline constexpr REL::ID kScriptEventSourceHolderGetSingleton{ 14298 };
 inline constexpr REL::ID kUiGetSingleton{ 400327 };
 inline constexpr REL::ID kPlayerGetSingleton{ 403521 };
 inline constexpr REL::ID kActorGetLevel{ 37334 };

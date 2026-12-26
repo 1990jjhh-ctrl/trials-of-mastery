@@ -63,7 +63,7 @@ void onDataLoaded()
 {
 	const AddressLookup ids;
 	loadConfigurationAndService(ids);
-	registerRaceChangeSinks();
+	install("Race changes", registerRaceChangeSinks, ids);
 	install("Level-up diagnostics", registerLevelUpDiagnostics, ids);
 	install("Level-up hook", installLevelUpHandling, ids);
 	install("Skill training", registerSkillIncreaseSink, ids);
