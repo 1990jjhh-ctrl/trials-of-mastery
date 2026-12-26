@@ -1281,6 +1281,11 @@ Not covered:
     - Reflected melee damage and Health effects with the Recover flag stay unsplit ([ST-11](PRD.md#73-effects)). Neither reaches a hooked call with a mark: Recover-flag effects go from `ModifyActorValue` (35086+0x2CC) straight to 38468, past `DoDamage`. Read.
   - In game: all five runs passed on 0428ead; the DLLs of the head differ from the ones that ran only in four source line numbers of log calls ([G7.md, Observed](../../modules/stats/tests/ingame/G7.md#observed)). Still open for the user: the [manual checks](../../modules/stats/tests/ingame/G7.md#manual-checks). Not forced: [G7.md, Not forced](../../modules/stats/tests/ingame/G7.md#not-forced). 1.6.x is untested.
   - Unexplained, seen: in the lethal step of run 1, the hits at low Health were 3 instead of 6, before the difficulty multiplier and the hook, so the cause lies before the redirection.
+- **Follow-ups** (from the review and verification of #75; remarks on comments and the test doc, no behaviour is wrong). No task of their own; due no later than G9b, which is our choice, not a user decision:
+  - The comments on what goes through `DoDamage` say too much. In [DamageRedirection.cpp](../../modules/stats/plugin/src/DamageRedirection.cpp), the comment on `kDoDamage` excludes scripts and the console, but not Health effects with the Recover flag, which do not go through it either. In [DamageRedirection.h](../../modules/stats/plugin/src/DamageRedirection.h), the file comment counts scripts among the damage without a mark, although `DamageActorValue` from scripts does not reach `DoDamage`, and it does not name Recover-flag effects.
+  - The comment on `MarkedDamage` (DamageRedirection.cpp): a nested unmarked call of `DoDamage` for another actor uses up the mark, so the outer hit goes to Health whole. Say so in the comment, or put the mark back.
+  - [G7.md, Observed](../../modules/stats/tests/ingame/G7.md#observed), run 1: name the extra bandit FF000F6F (iron mace, with stats too; B is FF000F71); the lethal step started at about 5.25 Health, not 5; and Stamina was regenerating there, although the setup asks for 0.
+- **Lint:** the local lint of `plugin` and `plugin-test` found an issue in #75 that CI cannot see, since CI lints only with the `core` build ([CONTRIBUTING.md, CI](../../CONTRIBUTING.md#ci)). Unassigned; our note.
 
 #### G7a END fall damage mitigation
 
