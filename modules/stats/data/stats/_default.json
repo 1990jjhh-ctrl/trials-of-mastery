@@ -129,6 +129,15 @@
           "c": 0.01
         },
         "_todo": "TODO(OQ-6): placeholder END redirection share"
+      },
+      "PoisonResistance": {
+        "actorValue": "PoisonResist",
+        "curve": {
+          "curve": "linear",
+          "a": 0.1,
+          "b": 0
+        },
+        "_todo": "TODO(OQ-11): placeholder END resistance to poison, assumed in percent points of PoisonResist"
       }
     }
   },

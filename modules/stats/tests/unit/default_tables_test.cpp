@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -30,6 +31,7 @@ using tom::stats::ActorStats;
 using tom::stats::ActorValueTarget;
 using tom::stats::baseCritChance;
 using tom::stats::buildTables;
+using tom::stats::ContributionLedger;
 using tom::stats::CritKind;
 using tom::stats::CurveInput;
 using tom::stats::Diagnostic;
@@ -45,6 +47,7 @@ using tom::stats::PluginQuery;
 using tom::stats::StatId;
 using tom::stats::Table;
 using tom::stats::Tables;
+using tom::stats::updateContributions;
 using tom::stats::test::SchemaValidator;
 
 namespace
@@ -308,6 +311,31 @@ TEST_CASE("the shipped pools come from CON, END and INT (ST-10)", "[tables][data
 	CHECK(drives("INT", "Magicka"));
 }
 
+TEST_CASE("the shipped END adds a smaller resistance to poison to CON's (ST-11)", "[tables][data]")
+{
+	const auto   tables = builtShipped();
+	const StatId con{ "CON" };
+	const StatId end{ "END" };
+	ActorStats   actor;
+	initStat(actor, con, 10);
+	initStat(actor, end, 10);
+	ContributionLedger ledger;
+	CHECK(updateContributions(ledger, actor, tables.stats).empty());
+
+	const auto resistanceAt = [&](std::int32_t conAbove, std::int32_t endAbove) {
+		actor.values[con].accumulated = conAbove;
+		actor.values[end].accumulated = endAbove;
+		(void)updateContributions(ledger, actor, tables.stats);
+		return ledger.contributions.at("PoisonResist");
+	};
+	const double fromCon = resistanceAt(10, 0);
+	const double fromEnd = resistanceAt(0, 10);
+
+	CHECK(fromEnd > 0.0);
+	CHECK(fromEnd < fromCon);
+	CHECK(resistanceAt(10, 10) == Approx(fromCon + fromEnd));
+}
+
 TEST_CASE("the shipped crit effects follow the effective DEX (ST-13)", "[tables][data]")
 {
 	const auto  tables = builtShipped();
@@ -373,5 +401,5 @@ TEST_CASE("the shipped placeholders are marked with their open question", "[tabl
 		markers.insert(placeholder.note.substr(0, placeholder.note.find(')') + 1));
 	}
 	CHECK(markers == std::set<std::string>{ "TODO(OQ-2)", "TODO(OQ-3)", "TODO(OQ-4)", "TODO(OQ-5)", "TODO(OQ-6)", "TODO(OQ-7)", "TODO(OQ-9)",
-						 "TODO(OQ-10)" });
+						 "TODO(OQ-10)", "TODO(OQ-11)" });
 }
