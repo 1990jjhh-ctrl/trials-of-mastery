@@ -18,7 +18,9 @@ void createGameTrampoline()
 		4 * tom::stats::kNearCallJumpSize);
 	if (!memory) {
 		SKSE::log::error("{}; the hooks in the game's code will not be installed", memory.error());
+		return;
 	}
+	SKSE::log::info("Trampoline near SkyrimSE.exe at {:#x}, {:#x} bytes", *memory, SKSE::GetTrampoline().capacity());
 }
 }
 
