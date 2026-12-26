@@ -27,6 +27,12 @@ namespace tom::stats
 inline constexpr std::size_t kNearCallJumpSize = 14;
 inline constexpr std::size_t kIndirectCallPointerSize = 8;
 
+// The code of an instruction that copies a register the hooked function keeps
+// into r9, the fourth argument of the call that follows.
+using MoveToR9 = std::array<std::uint8_t, 3>;
+// What writeStub() takes: the move and a 14-byte jump.
+inline constexpr std::size_t kStubSize = sizeof(MoveToR9) + 14;
+
 // Address Library IDs (AE) that CommonLibSSE-NG looks up inside its own
 // functions, named after them. What uses one checks its IDs first.
 namespace library_ids
@@ -85,6 +91,12 @@ private:
 // reason for the log. Allocates nothing.
 [[nodiscard]] std::expected<void, std::string> checkTrampoline(SKSE::Trampoline& trampoline, std::size_t size,
 	std::span<const std::uintptr_t> callEnds);
+
+// Writes a stub into the trampoline and returns its address: `move`, then a
+// jump to `target`. A call replaced with a call of the stub passes `target` a
+// register that the call itself does not. checkTrampoline() must have passed
+// for a size that includes kStubSize.
+[[nodiscard]] std::uintptr_t writeStub(SKSE::Trampoline& trampoline, const MoveToR9& move, std::uintptr_t target);
 
 // Replaces the near call (E8 rel32), or the call through a pointer (FF 15
 // rel32), at `call` with a call of `target`; checkTrampoline() must have
