@@ -59,8 +59,9 @@ enum class EffectClass : std::size_t
 	Accumulating,
 	Peak,
 	Dual,
+	Absorb,
 };
-constexpr std::size_t kEffectClasses = 4;
+constexpr std::size_t kEffectClasses = 5;
 // The functions the hooks replaced, by class. Set before the virtual tables
 // are patched.
 std::array<AdjustForPerks, kEffectClasses> g_adjustForPerks{};
@@ -307,6 +308,7 @@ constexpr std::array<EffectTable, kEffectClasses> kEffectTables{
 		&adjustForPerks<EffectClass::Accumulating> },
 	EffectTable{ "PeakValueModifierEffect", REL::ID{ 206014 }, kAdjustForPerks, &adjustForPerks<EffectClass::Peak> },
 	EffectTable{ "DualValueModifierEffect", REL::ID{ 205876 }, kDualAdjustForPerks, &adjustForPerks<EffectClass::Dual> },
+	EffectTable{ "AbsorbEffect", REL::ID{ 205801 }, kAdjustForPerks, &adjustForPerks<EffectClass::Absorb> },
 };
 
 // "SomePlugin.dll + 0x1234" for an address in a loaded module.
