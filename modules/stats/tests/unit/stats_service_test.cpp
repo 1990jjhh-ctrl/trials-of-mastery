@@ -78,6 +78,9 @@ TEST_CASE("reads of an unknown actor or stat fail", "[stats_service]")
 	CHECK_FALSE(stats.read(kNpc, kLuck));
 	CHECK_FALSE(stats.learningBonus(kPlayer));
 	CHECK_FALSE(stats.damageRedirectionShare(kPlayer));
+	CHECK_FALSE(stats.fallDamageMitigation(kPlayer));
+	CHECK_FALSE(stats.breathDuration(kPlayer));
+	CHECK_FALSE(stats.sneakRevealRange(kPlayer));
 }
 
 TEST_CASE("each actor has the damage redirection share of its own stats", "[stats_service][redirection]")
@@ -93,6 +96,31 @@ TEST_CASE("each actor has the damage redirection share of its own stats", "[stat
 
 	CHECK(stats.damageRedirectionShare(kPlayer) == 0.0);
 	CHECK(stats.damageRedirectionShare(kNpc) == 0.5);
+}
+
+TEST_CASE("each actor has the small END effects and the sneak reveal range of its own active stats", "[stats_service]")
+{
+	Tables withEffects = tables();
+	auto&  end = withEffects.stats[kEnd].effects;
+	end["Fall"] = Effect{ .target = NamedEffect::FallDamageMitigation, .curve = LinearCurve{ .a = 1.0, .b = 0.0 } };
+	end["Breath"] = Effect{ .target = NamedEffect::BreathDuration, .curve = LinearCurve{ .a = 2.0, .b = 0.0 } };
+	end["Reveal"] = Effect{ .target = NamedEffect::SneakReveal, .curve = LinearCurve{ .a = 4.0, .b = 0.0 } };
+	// Absolute, so it would count at its default base if it were active.
+	withEffects.stats[kLuck].effects["Fall"] = Effect{ .target = NamedEffect::FallDamageMitigation,
+		.curve = LinearCurve{ .a = 1.0, .b = 0.0 },
+		.input = tom::stats::CurveInput::Absolute };
+	StatsService stats({}, withEffects, kPlayer);
+	REQUIRE(stats.addActor(kPlayer, "ImperialRace"));
+	REQUIRE(stats.addActor(kNpc, "ImperialRace"));
+
+	REQUIRE(stats.setModifier(kNpc, kEnd, "Test", 10));
+
+	CHECK(stats.fallDamageMitigation(kPlayer) == 0.0);
+	CHECK(stats.breathDuration(kPlayer) == 0.0);
+	CHECK(stats.sneakRevealRange(kPlayer) == 0.0);
+	CHECK(stats.fallDamageMitigation(kNpc) == 10.0);
+	CHECK(stats.breathDuration(kNpc) == 20.0);
+	CHECK(stats.sneakRevealRange(kNpc) == 40.0);
 }
 
 TEST_CASE("a stat registered mid-game starts at its default base", "[stats_service][registered]")

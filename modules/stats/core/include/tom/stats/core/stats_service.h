@@ -221,10 +221,13 @@ public:
 	// Fails for an unknown actor and for a stat that is not active.
 	[[nodiscard]] std::expected<StatReading, Error> read(ActorId actor, const StatId& stat) const;
 
-	// The named effects of ST-11 and ST-12 from the active stats. Fail for an
-	// unknown actor.
+	// The named effects of ST-11, ST-12 and ST-13a from the active stats. Fail
+	// for an unknown actor.
 	[[nodiscard]] std::expected<double, Error> learningBonus(ActorId actor) const;
 	[[nodiscard]] std::expected<double, Error> damageRedirectionShare(ActorId actor) const;
+	[[nodiscard]] std::expected<double, Error> fallDamageMitigation(ActorId actor) const;
+	[[nodiscard]] std::expected<double, Error> breathDuration(ActorId actor) const;
+	[[nodiscard]] std::expected<double, Error> sneakRevealRange(ActorId actor) const;
 
 	// The changes below fail, and change nothing, for an unknown actor and
 	// for a stat that is not active. On success they return the AvDeltas of

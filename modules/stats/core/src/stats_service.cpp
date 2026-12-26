@@ -272,6 +272,24 @@ std::expected<double, Error> StatsService::damageRedirectionShare(ActorId actor)
 		[this](const ActorState* state) { return tom::stats::damageRedirectionShare(state->stats, activeTable_); });
 }
 
+std::expected<double, Error> StatsService::fallDamageMitigation(ActorId actor) const
+{
+	return findActor(actor).transform(
+		[this](const ActorState* state) { return tom::stats::fallDamageMitigation(state->stats, activeTable_); });
+}
+
+std::expected<double, Error> StatsService::breathDuration(ActorId actor) const
+{
+	return findActor(actor).transform(
+		[this](const ActorState* state) { return tom::stats::breathDuration(state->stats, activeTable_); });
+}
+
+std::expected<double, Error> StatsService::sneakRevealRange(ActorId actor) const
+{
+	return findActor(actor).transform(
+		[this](const ActorState* state) { return tom::stats::sneakRevealRange(state->stats, activeTable_); });
+}
+
 std::expected<std::vector<AvDelta>, Error> StatsService::addXp(ActorId actor, const StatId& stat, double xp)
 {
 	if (actor != player_) {
