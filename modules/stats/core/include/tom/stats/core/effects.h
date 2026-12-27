@@ -76,9 +76,7 @@ struct RedirectSplit
 // The share of damage taken that goes into a pool (ST-11), for splitDamage.
 [[nodiscard]] double damageRedirectionShare(const ActorStats& actor, const StatsTable& stats);
 
-// END's fall damage mitigation and breath duration (ST-11). What the values
-// mean in the game is open (OQ-11); each default entry's "_todo" in the stats
-// file names the unit it assumes.
+// END's fall damage mitigation and breath duration, in the units of ST-11.
 [[nodiscard]] double fallDamageMitigation(const ActorStats& actor, const StatsTable& stats);
 [[nodiscard]] double breathDuration(const ActorStats& actor, const StatsTable& stats);
 
