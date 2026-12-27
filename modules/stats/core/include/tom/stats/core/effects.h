@@ -94,7 +94,8 @@ inline constexpr double kMinBreathFactor = 0.1;
 [[nodiscard]] double breathLeft(double before, double after, double factor);
 
 // The range within which sneaking NPCs are revealed to the player (ST-13a).
-// Its unit is open (OQ-12), as above.
+// Its unit is open (OQ-12); the default entry's "_todo" in the stats file names
+// the one it assumes.
 [[nodiscard]] double sneakRevealRange(const ActorStats& actor, const StatsTable& stats);
 
 // The limits of the stat bonus to skill XP (ST-12): -100 % and +200 %.
