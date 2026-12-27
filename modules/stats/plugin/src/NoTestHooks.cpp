@@ -42,6 +42,8 @@ void testLogSpellCrit(const RE::ActiveEffect& /*effect*/, const RE::Actor& /*cas
 	const RE::TESObjectREFR* /*target*/, const SpellCrit& /*crit*/)
 {}
 
+void testLogBreath(const RE::Actor& /*actor*/, const BreathUpdate& /*update*/) {}
+
 void testHookCritRoll(const AddressLookup& /*ids*/) {}
 
 std::size_t testTrampolineSize()

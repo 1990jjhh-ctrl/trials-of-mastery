@@ -96,6 +96,7 @@ void setBreath(RE::AIProcess* process, float seconds, std::uint64_t /*unset*/, c
 		update.written = static_cast<float>(breathLeft(update.before, update.game, *update.factor));
 	}
 	g_setBreath(process, update.written);
+	testLogBreath(*actor, update);
 }
 
 // Replaces the call and returns its offset in kActorUpdate.

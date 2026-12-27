@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BreathDuration.h"
 #include "CritChance.h"
 #include "DamageRedirection.h"
 #include "SkillXp.h"
@@ -71,6 +72,12 @@ void testLogWeaponCrit(const RE::Actor& attacker, const RE::Actor* target, const
 void testLogSpellCrit(const RE::ActiveEffect& effect, const RE::Actor& caster, const RE::TESObjectREFR* target,
 	const SpellCrit& crit);
 
+// Logs what the breath hook (BreathDuration.h) does with an actor, with the
+// thread: when its breath begins to fall, every 5 s, when the factor changes,
+// when it is used up and when the game refills it. It is called at every
+// update of every actor.
+void testLogBreath(const RE::Actor& actor, const BreathUpdate& update);
+
 // Hooks the game's crit roll, only to log it. It takes the trampoline memory
 // that testTrampolineSize() asks for on top of the plugin's.
 void                      testHookCritRoll(const AddressLookup& ids);
@@ -107,8 +114,8 @@ void testRegisterCsfCommands();
 // - "write <ID> <hex offset>", "write csf <hex RVA>": the call there cannot be
 //   written.
 //   For "write <ID> 0" with the ID of a virtual table, its first function.
-// - "site <ID>": the damage or crit call to hook in the function with that ID is
-//   not found, or the function in the virtual table with that ID is not the
+// - "site <ID>": the damage, crit or breath call to hook in the function with that
+//   ID is not found, or the function in the virtual table with that ID is not the
 //   game's.
 // - "skill-id": CSF skills' IDs cannot be read.
 

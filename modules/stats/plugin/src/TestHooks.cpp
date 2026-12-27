@@ -15,6 +15,7 @@
 #include <array>
 #include <atomic>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -631,6 +632,97 @@ std::string outcomeText(const RE::ActiveEffect& effect, const SpellCrit& crit)
 		crit.roll < crit.chance ? std::format("crit x{}", crit.multiplier) : "no crit", crit.before, effect.magnitude);
 }
 
+// One stay under water of an actor.
+struct Dive
+{
+	using Clock = std::chrono::steady_clock;
+
+	Clock::time_point     lastLine;
+	double                gameSeconds = 0.0;  // the time the game counted
+	std::optional<double> factor;
+	bool                  usedUp = false;
+};
+
+// The dives by actor. The updates of the actors run on several threads.
+class Dives
+{
+public:
+	// The line to log for the update, if any.
+	std::optional<std::string> add(RE::FormID actor, const BreathUpdate& update)
+	{
+		const std::scoped_lock lock(mutex_);
+		const auto             found = dives_.find(actor);
+		if (update.game > update.before || (update.game == update.before && update.before > 0.0F)) {
+			return found != dives_.end() ? std::optional{ end(found) } : std::nullopt;
+		}
+		if (found == dives_.end()) {
+			// An actor without breath that is not followed yet, as after a load.
+			return update.game < update.before ? std::optional{ begin(actor, update) } : std::nullopt;
+		}
+		return next(found->second, update);
+	}
+
+	void clear()
+	{
+		const std::scoped_lock lock(mutex_);
+		dives_.clear();
+	}
+
+private:
+	using Map = std::map<RE::FormID, Dive>;
+
+	std::string                       begin(RE::FormID actor, const BreathUpdate& update);
+	std::string                       end(Map::iterator dive);
+	static std::optional<std::string> next(Dive& dive, const BreathUpdate& update);
+
+	std::mutex mutex_;
+	Map        dives_;
+};
+
+std::string factorText(const std::optional<double>& factor)
+{
+	return factor ? std::format("factor x{}", *factor) : "no stats";
+}
+
+std::string Dives::begin(RE::FormID actor, const BreathUpdate& update)
+{
+	dives_[actor] = Dive{ .lastLine = Dive::Clock::now(),
+		.gameSeconds = double{ update.before } - update.game,
+		.factor = update.factor };
+	return std::format("begins, {:.2f} s left, {}", update.before, factorText(update.factor));
+}
+
+std::string Dives::end(Map::iterator dive)
+{
+	const auto text = std::format("refilled after {:.2f} s", dive->second.gameSeconds);
+	dives_.erase(dive);
+	return text;
+}
+
+std::optional<std::string> Dives::next(Dive& dive, const BreathUpdate& update)
+{
+	constexpr std::chrono::seconds kLinePause{ 5 };
+	dive.gameSeconds += double{ update.before } - update.game;
+	// The game drowns the actor from the update on that leaves it no breath.
+	if (update.game <= 0.0F) {
+		if (std::exchange(dive.usedUp, true)) {
+			return std::nullopt;
+		}
+		return std::format("used up after {:.2f} s, {}", dive.gameSeconds, factorText(dive.factor));
+	}
+	const auto now = Dive::Clock::now();
+	const bool changed = update.factor != dive.factor;
+	if (!changed && now - dive.lastLine < kLinePause) {
+		return std::nullopt;
+	}
+	dive.lastLine = now;
+	dive.factor = update.factor;
+	return std::format("{} after {:.2f} s, {:.2f} s left, {}", changed ? "changes" : "holds", dive.gameSeconds,
+		update.written, factorText(update.factor));
+}
+
+Dives g_dives;
+
 std::string keyed(const std::map<std::string, std::int32_t>& amounts)
 {
 	std::string text;
@@ -774,6 +866,13 @@ void testLogSpellCrit(const RE::ActiveEffect& effect, const RE::Actor& caster, c
 		REX::W32::GetCurrentThreadId(), outcomeText(effect, crit));
 }
 
+void testLogBreath(const RE::Actor& actor, const BreathUpdate& update)
+{
+	if (const auto line = g_dives.add(actor.GetFormID(), update)) {
+		SKSE::log::info("Test breath: {}, on thread {}: {}", formText(&actor), REX::W32::GetCurrentThreadId(), *line);
+	}
+}
+
 void testHookCritRoll(const AddressLookup& ids)
 {
 	const auto function = ids.find(kHitCrit);
@@ -798,6 +897,7 @@ std::size_t testTrampolineSize()
 
 void testAfterLoad()
 {
+	g_dives.clear();
 	applyTestChangeIfAsked();
 	testLogPlayer("after the load");
 }
