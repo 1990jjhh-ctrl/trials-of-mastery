@@ -79,7 +79,7 @@ For the user, by hand, with the test DLL, `g7b-breath.json` and any save:
 
 ## Observed
 
-All three runs passed on 2026-12-27, 02:31 to 02:44 by the log, on the code of e938162; the commit after it only adds this file. Skyrim 1.7.104, the test DLL in runs 1 and 2, the release DLL in run 3. No crash log and no message box from a plugin seen. The install and error lines were the required ones, with 0xbf bytes in runs 1 and 2 and 0xb1 in run 3. Values marked *console* were read in the console, and those marked *waits* come from the time between commands; the others are from the log.
+All three runs passed on 2026-12-27, 02:31 to 02:43 by the log, on the code of e938162; the commit after it only adds this file. Skyrim 1.7.104, the test DLL in runs 1 and 2, the release DLL in run 3. No crash log and no message box from a plugin seen. The install and error lines were the required ones, with 0xbf bytes in runs 1 and 2 and 0xb1 in run 3. Values marked *console* were read in the console, and those marked *waits* come from the time between commands; the others are from the log.
 
 **Run 1.** The player:
 
@@ -101,6 +101,6 @@ All three runs passed on 2026-12-27, 02:31 to 02:44 by the log, on the code of e
 
 **Run 2.** The save of run 1 was gone with the bridge's save folder, so `tomg7bup` was made again here, with END +20 and above the water, and passed to run 3. After its load, the first damage line came about 19.9 s after going down (*waits* for the way down, the log for the damage). No `Test breath` and no `first actor with stats under water` line.
 
-**Run 3.** Health 1000 before the dive and after about 32 s under water, 743.02 about 11 s later (*console*, *waits*). That fits drowning from about 40 s on at 80 per second; the release DLL logs no time for it. One `first actor with stats under water` line, on thread 376; only the player was under water. No `Test` line.
+**Run 3.** Health 1000 before the dive and after about 32 s under water, 743.02 about 11 s later (*console*, *waits*). That fits drowning from about 40 s on at 80 per second; the release DLL logs no time for it. One `first actor with stats under water` line, on thread 376, 0.7 s after the load and so before the dive that was timed; the dive itself added no line. Only the player was under water. No `Test` line.
 
 **Read in the code of 1.7.104, not seen by itself:** the game lets the player drown when the seconds left minus the frame's time are below 0, whatever the hook wrote. So above factor 1, where the stored seconds only creep towards 0 at the end, the damage still starts on time, as the table shows for factor 2.
