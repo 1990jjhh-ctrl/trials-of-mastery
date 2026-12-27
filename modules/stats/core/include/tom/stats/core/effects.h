@@ -80,6 +80,19 @@ struct RedirectSplit
 [[nodiscard]] double fallDamageMitigation(const ActorStats& actor, const StatsTable& stats);
 [[nodiscard]] double breathDuration(const ActorStats& actor, const StatsTable& stats);
 
+// The lowest factor on the time an actor can hold its breath, whatever curve
+// the stats file sets: 2 s of the 20 s the game gives.
+inline constexpr double kMinBreathFactor = 0.1;
+
+// The factor that a breath duration gives on that time: 1 + duration, at least
+// kMinBreathFactor. A duration that is not a number gives 1.
+[[nodiscard]] double breathFactor(double duration);
+
+// The seconds of breath left after a frame in which the game took them from
+// `before` to `after`. While they fall, the frame's time counts divided by the
+// factor, down to 0; seconds that stay or are refilled are the game's.
+[[nodiscard]] double breathLeft(double before, double after, double factor);
+
 // The range within which sneaking NPCs are revealed to the player (ST-13a).
 // Its unit is open (OQ-12), as above.
 [[nodiscard]] double sneakRevealRange(const ActorStats& actor, const StatsTable& stats);

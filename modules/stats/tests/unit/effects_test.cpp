@@ -6,6 +6,7 @@
 #include "tom/stats/core/stat_value.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <cmath>
@@ -15,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 using tom::stats::ActorStats;
 using tom::stats::ActorValueTarget;
@@ -25,6 +27,8 @@ using tom::stats::avContribution;
 using tom::stats::AvDelta;
 using tom::stats::baseCritChance;
 using tom::stats::breathDuration;
+using tom::stats::breathFactor;
+using tom::stats::breathLeft;
 using tom::stats::ContributionLedger;
 using tom::stats::critChance;
 using tom::stats::CritKind;
@@ -38,6 +42,7 @@ using tom::stats::Effect;
 using tom::stats::evaluate;
 using tom::stats::fallDamageMitigation;
 using tom::stats::initStat;
+using tom::stats::kMinBreathFactor;
 using tom::stats::learningBonus;
 using tom::stats::LinearCurve;
 using tom::stats::NamedEffect;
@@ -407,6 +412,59 @@ TEST_CASE("fall damage mitigation, breath duration and sneak reveal range each a
 	CHECK(fallDamageMitigation(actor, table) == 1.0 + 16.0);
 	CHECK(breathDuration(actor, table) == 2.0 + 32.0);
 	CHECK(sneakRevealRange(actor, table) == 4.0 + 64.0);
+}
+
+namespace
+{
+// The seconds until the game lets an actor drown, which is when less breath is
+// left than the frame takes, from the 20 s and at the 60 frames of the game.
+// Holds floats between the frames, as the game does.
+double secondsUntilDrowning(double factor)
+{
+	constexpr float kFrame = 1.0F / 60.0F;
+	float           left = 20.0F;
+	int             frames = 0;
+	while (left - kFrame >= 0.0F) {
+		left = static_cast<float>(breathLeft(left, left - kFrame, factor));
+		++frames;
+	}
+	return frames * static_cast<double>(kFrame);
+}
+}
+
+TEST_CASE("the breath factor is 1 plus the breath duration, with a floor (ST-11)", "[effects][breath]")
+{
+	CHECK(breathFactor(0.0) == 1.0);
+	CHECK(breathFactor(1.0) == 2.0);
+	CHECK(breathFactor(-0.5) == 0.5);
+	CHECK(breathFactor(-1.0) == kMinBreathFactor);
+	CHECK(breathFactor(-5.0) == kMinBreathFactor);
+	CHECK(breathFactor(-std::numeric_limits<double>::infinity()) == kMinBreathFactor);
+	CHECK(breathFactor(std::numeric_limits<double>::quiet_NaN()) == 1.0);
+}
+
+TEST_CASE("a frame under water takes its time divided by the breath factor, down to 0", "[effects][breath]")
+{
+	CHECK(breathLeft(20.0, 19.5, 1.0) == 19.5);
+	CHECK(breathLeft(20.0, 19.5, 2.0) == 19.75);
+	CHECK(breathLeft(20.0, 19.5, 0.5) == 19.0);
+	CHECK(breathLeft(0.25, 0.125, 0.1) == 0.0);
+	CHECK(breathLeft(20.0, 19.5, breathFactor(std::numeric_limits<double>::infinity())) == 20.0);
+}
+
+TEST_CASE("breath that stays or is refilled is the game's", "[effects][breath]")
+{
+	CHECK(breathLeft(5.0, 20.0, 2.0) == 20.0);
+	CHECK(breathLeft(5.0, 20.0, 0.5) == 20.0);
+	CHECK(breathLeft(20.0, 20.0, 2.0) == 20.0);
+	CHECK(breathLeft(0.0, 0.0, 2.0) == 0.0);
+}
+
+TEST_CASE("the time until drowning follows the breath factor", "[effects][breath]")
+{
+	const auto factor = GENERATE(1.0, 1.1, 2.0, 0.5, kMinBreathFactor);
+	CAPTURE(factor);
+	CHECK_THAT(secondsUntilDrowning(factor), WithinAbs(20.0 * factor, 0.05));
 }
 
 TEST_CASE("a learning curve above the cap still yields at most +200 %", "[effects][learning]")
