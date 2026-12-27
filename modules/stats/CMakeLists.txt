@@ -97,6 +97,7 @@ if(TOM_BUILD_PLUGIN)
         plugin/src/CritChance.cpp
         plugin/src/CsfSkills.cpp
         plugin/src/DamageRedirection.cpp
+        plugin/src/FallDamage.cpp
         plugin/src/GameConfig.cpp
         plugin/src/HookSites.cpp
         plugin/src/LevelUpHook.cpp
