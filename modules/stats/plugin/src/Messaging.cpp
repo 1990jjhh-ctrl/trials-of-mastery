@@ -2,6 +2,7 @@
 
 #include "ActorLifecycle.h"
 #include "AvApplier.h"
+#include "BreathDuration.h"
 #include "CritChance.h"
 #include "CsfSkills.h"
 #include "DamageRedirection.h"
@@ -76,6 +77,7 @@ void onDataLoaded()
 	install("Damage redirection", installDamageRedirection, ids);
 	install("Physical crits", installPhysicalCrits, ids);
 	install("Spell crits", installSpellCrits, ids);
+	install("Breath duration", installBreathDuration, ids);
 	testRegisterCsfCommands();
 }
 
