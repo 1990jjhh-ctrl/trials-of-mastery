@@ -93,6 +93,11 @@ inline constexpr double kMinBreathFactor = 0.1;
 // factor, down to 0; seconds that stay or are refilled are the game's.
 [[nodiscard]] double breathLeft(double before, double after, double factor);
 
+// What fall damage is multiplied by for a mitigation (ST-11): 1 - mitigation,
+// so more than 1 for a negative one, but never below 0. A mitigation that is
+// not a finite number counts as 0.
+[[nodiscard]] double fallDamageFactor(double mitigation);
+
 // The range within which sneaking NPCs are revealed to the player (ST-13a).
 // Its unit is open (OQ-12); the default entry's "_todo" in the stats file names
 // the one it assumes.

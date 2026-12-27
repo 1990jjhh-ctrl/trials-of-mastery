@@ -153,6 +153,11 @@ double breathLeft(double before, double after, double factor)
 	return std::max(0.0, before - ((before - after) / factor));
 }
 
+double fallDamageFactor(double mitigation)
+{
+	return std::isfinite(mitigation) ? std::max(0.0, 1.0 - mitigation) : 1.0;
+}
+
 double sneakRevealRange(const ActorStats& actor, const StatsTable& stats)
 {
 	return namedEffectValue(actor, stats, NamedEffect::SneakReveal);
