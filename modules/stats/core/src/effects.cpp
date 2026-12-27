@@ -140,6 +140,19 @@ double breathDuration(const ActorStats& actor, const StatsTable& stats)
 	return namedEffectValue(actor, stats, NamedEffect::BreathDuration);
 }
 
+double breathFactor(double duration)
+{
+	return std::isnan(duration) ? 1.0 : std::max(kMinBreathFactor, 1.0 + duration);
+}
+
+double breathLeft(double before, double after, double factor)
+{
+	if (after >= before) {
+		return after;
+	}
+	return std::max(0.0, before - ((before - after) / factor));
+}
+
 double sneakRevealRange(const ActorStats& actor, const StatsTable& stats)
 {
 	return namedEffectValue(actor, stats, NamedEffect::SneakReveal);

@@ -137,7 +137,7 @@
           "a": 0.1,
           "b": 0
         },
-        "_todo": "TODO(OQ-11): placeholder END resistance to poison, assumed in percent points of PoisonResist"
+        "_todo": "TODO(OQ-11): placeholder curve of END's resistance to poison; the unit is in the Stats PRD, ST-11"
       },
       "FallDamageMitigation": {
         "named": "FallDamageMitigation",
@@ -147,7 +147,7 @@
           "E": 0.25,
           "c": 0.01
         },
-        "_todo": "TODO(OQ-11): placeholder fall damage mitigation, assumed as the fraction of the fall damage taken off (0.1 is 10 %)"
+        "_todo": "TODO(OQ-11): placeholder curve of the fall damage mitigation; the unit is in the Stats PRD, ST-11"
       },
       "BreathDuration": {
         "named": "BreathDuration",
@@ -157,7 +157,7 @@
           "E": 0.5,
           "c": 0.01
         },
-        "_todo": "TODO(OQ-11): placeholder breath duration, assumed as the fraction added to the vanilla breath time (0.1 is 10 % longer)"
+        "_todo": "TODO(OQ-11): placeholder curve of the breath duration; the unit is in the Stats PRD, ST-11"
       }
     }
   },

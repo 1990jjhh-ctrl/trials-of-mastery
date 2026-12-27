@@ -1,6 +1,7 @@
 // SKSE entry point of the Stats plugin.
 
 #include "AddressLibrary.h"
+#include "BreathDuration.h"
 #include "CritChance.h"
 #include "DamageRedirection.h"
 #include "HookSites.h"
@@ -14,15 +15,16 @@
 namespace
 {
 // Holds a jump for each replaced 5-byte call of the game, two of the level-up
-// hook and two of the skill XP hooks, and what the damage redirection and the
-// crit chance take, whichever are installed. Without it, those hooks find no room and stay off
-// (HookSites.h).
+// hook and two of the skill XP hooks, and what the damage redirection, the crit
+// chance and the breath duration take, whichever are installed. Without it,
+// those hooks find no room and stay off (HookSites.h).
 void createGameTrampoline()
 {
 	const auto code = REL::Module::get().segment(REL::Segment::textx);
 	const auto memory = tom::stats::createTrampoline(SKSE::GetTrampoline(), "SkyrimSE.exe", code.address() + code.size(),
 		4 * tom::stats::kNearCallJumpSize + tom::stats::kDamageRedirectionTrampolineSize +
-			tom::stats::kCritChanceTrampolineSize + tom::stats::testTrampolineSize());
+			tom::stats::kCritChanceTrampolineSize + tom::stats::kBreathDurationTrampolineSize +
+			tom::stats::testTrampolineSize());
 	if (!memory) {
 		SKSE::log::error("{}; the hooks in the game's code will not be installed", memory.error());
 		return;
