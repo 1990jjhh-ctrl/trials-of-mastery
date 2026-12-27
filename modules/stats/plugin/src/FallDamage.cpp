@@ -104,7 +104,9 @@ void perkCall(std::uint32_t entryPoint, RE::Actor* actor, float* damage)
 	const float formula = *damage;
 	g_handleEntryPoint(entryPoint, actor, damage);
 	try {
-		*damage = mitigate(actor->GetFormID(), formula, *damage).damage;
+		const auto fall = mitigate(actor->GetFormID(), formula, *damage);
+		*damage = fall.damage;
+		testLogFall(*actor, fall);
 	} catch (const std::exception& error) {
 		static std::atomic<bool> logged{ false };
 		if (!logged.exchange(true)) {
