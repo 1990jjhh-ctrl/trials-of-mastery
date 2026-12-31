@@ -32,7 +32,10 @@ struct Button
 
 struct Page
 {
-	std::string         text;
+	// E.g. "Page 2 / 3" or "Warrior (1 / 2)", or empty. It does not count
+	// toward the lines per page (Stats plan, assumption 21).
+	std::string         heading;
+	std::string         text;  // the sections, or "Free points: 3"
 	std::vector<Button> buttons;
 
 	bool operator==(const Page&) const = default;
@@ -83,7 +86,8 @@ struct StatBoxLayout
 // the first of several (ST-24; Stats plan, assumption 17). Each page holds as
 // many whole sections, in order, as fit; a section longer than a page gets
 // pages of its own, as few as it needs, with its lines spread evenly, each
-// headed "<group> (<i> / <k>)". Every page closes with "OK", or offers
+// headed "<group> (<i> / <k>)". Each of several pages has the heading
+// "Page <i> / <k>" (Stats plan, assumption 21). Every page closes with "OK", or offers
 // "Level Up" and "Cancel" while free points are pending and no module has
 // claimed point assignment (ST-21, ST-22). A page with a following one has
 // "Next", and from the second page on, "Back" leads to the previous one. The
@@ -97,10 +101,11 @@ struct StatBoxLayout
 // instead, and each group shows its stats (ST-21). A list of buttons, the
 // groups or one group's stats, that does not fit with "Back" either is split
 // into pages with its buttons spread evenly, each page but the last with
-// "Next" before "Back", its text headed "Level Up (<i> / <k>)" or
-// "<group> (<i> / <k>)" (Stats plan, assumptions 17 and 21). "Back" on the
-// first page leaves the list, from the second page on it leads to the
-// previous one.
+// "Next" before "Back", under the heading "Level Up (<i> / <k>)" or
+// "<group> (<i> / <k>)" (Stats plan, assumptions 17 and 21). On one page, a
+// group's stats have the group's name as the heading and the other lists have
+// none. "Back" on the first page leaves the list, from the second page on it
+// leads to the previous one.
 //
 // Groups come in the order of ST-21: the groups the stats files name except
 // Other, then the other groups in the order of their first active stat, so
@@ -183,9 +188,8 @@ private:
 	[[nodiscard]] View statItems(std::vector<StatId> stats) const;
 	// The current page of the list of items on the current screen: the page's
 	// items, then "Next" if a page follows, then "Back", which opens back from
-	// the first page. The text names the free points, under
-	// "<title> (<i> / <k>)" when the list has pages, or else under unpagedTitle
-	// unless it is empty.
+	// the first page. The text names the free points; the heading is
+	// "<title> (<i> / <k>)" when the list has pages, or else unpagedTitle.
 	[[nodiscard]] View listView(View items, Open back, std::string_view title, std::string_view unpagedTitle) const;
 
 	// The active stats that take free points (ST-2).

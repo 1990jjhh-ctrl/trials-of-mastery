@@ -84,6 +84,18 @@ std::vector<Button> withBack(std::vector<Button> buttons)
 	return buttons;
 }
 
+// A page of the overview.
+Page overview(std::string heading, std::string text, std::vector<Button> buttons)
+{
+	return Page{ .heading = std::move(heading), .text = std::move(text), .buttons = std::move(buttons) };
+}
+
+// A page of a list: the stats, the groups or one group's stats.
+Page list(std::string heading, std::string text, std::vector<Button> buttons)
+{
+	return Page{ .heading = std::move(heading), .text = std::move(text), .buttons = std::move(buttons) };
+}
+
 // Room for every stat button and "Back", so the box needs no group pages.
 constexpr std::size_t kRoomForAll = 12;
 // Room for every line, so the first page is the only overview page.
@@ -192,7 +204,7 @@ TEST_CASE("without pending points the box lists the stats in sections and closes
 	Fixture      fixture;
 	StatBoxModel box = fixture.box();
 
-	CHECK(box.page() == Page{ kDefaultStatsText, { { "OK" } } });
+	CHECK(box.page() == overview("", kDefaultStatsText, { { "OK" } }));
 	CHECK(closes(box.press(0)));
 }
 
@@ -475,7 +487,7 @@ TEST_CASE("pending points offer Level Up and Cancel, and Cancel keeps them", "[s
 	fixture.stats.onPlayerLevelUp(2);
 	StatBoxModel box = fixture.box();
 
-	CHECK(box.page() == Page{ kDefaultStatsText, { { "Level Up" }, { "Cancel" } } });
+	CHECK(box.page() == overview("", kDefaultStatsText, { { "Level Up" }, { "Cancel" } }));
 	CHECK(closes(box.press(1)));
 	CHECK(fixture.stats.pendingPoints() == 3);
 }
@@ -486,18 +498,18 @@ TEST_CASE("Level Up assigns one point per press until none is pending", "[stat_b
 	fixture.stats.onPlayerLevelUp(2);
 	StatBoxModel box = fixture.box();
 
-	CHECK(nextPage(box.press(0)) == Page{ "Free points: 3", withBack(kCoreStatButtons) });
+	CHECK(nextPage(box.press(0)) == list("", "Free points: 3", withBack(kCoreStatButtons)));
 
 	const PressResult first = box.press(2);  // CON
 	CHECK_FALSE(first.error);
 	CHECK(first.deltas == std::vector<AvDelta>{ { .actorValue = "Health", .delta = above(kHealthCurve, 1.0) } });
 	auto buttons = kCoreStatButtons;
 	buttons[2] = Button{ "Constitution (CON) 11" };
-	CHECK(nextPage(first) == Page{ "Free points: 2", withBack(buttons) });
+	CHECK(nextPage(first) == list("", "Free points: 2", withBack(buttons)));
 
 	REQUIRE_FALSE(box.press(0).error);  // STR
 	buttons[0] = Button{ "Strength (STR) 11" };
-	CHECK(box.page() == Page{ "Free points: 1", withBack(buttons) });
+	CHECK(box.page() == list("", "Free points: 1", withBack(buttons)));
 
 	// The last point leads back to the first page, which now closes with OK.
 	const Page last = nextPage(box.press(0));
@@ -518,7 +530,7 @@ TEST_CASE("Back leaves the Level Up page with the points still pending", "[stat_
 	StatBoxModel box = fixture.box();
 	REQUIRE(std::holds_alternative<Page>(box.press(0).next));
 
-	CHECK(nextPage(box.press(8)) == Page{ kDefaultStatsText, { { "Level Up" }, { "Cancel" } } });
+	CHECK(nextPage(box.press(8)) == overview("", kDefaultStatsText, { { "Level Up" }, { "Cancel" } }));
 	CHECK(fixture.stats.pendingPoints() == 3);
 }
 
@@ -529,7 +541,7 @@ TEST_CASE("a point-assignment claim leaves only OK", "[stat_box]")
 	REQUIRE(fixture.stats.claimPointAssignment("Mod:Professions"));
 	StatBoxModel box = fixture.box();
 
-	CHECK(box.page() == Page{ kDefaultStatsText, { { "OK" } } });
+	CHECK(box.page() == overview("", kDefaultStatsText, { { "OK" } }));
 	CHECK(closes(box.press(0)));
 	CHECK(fixture.stats.pendingPoints() == 3);
 }
@@ -548,7 +560,7 @@ TEST_CASE("a registered stat shows like a core stat unless it is opted out of fr
 		CHECK(box.page().text == text);
 		auto buttons = kCoreStatButtons;
 		buttons.push_back(Button{ "Luck 5" });
-		CHECK(nextPage(box.press(0)) == Page{ "Free points: 3", withBack(buttons) });
+		CHECK(nextPage(box.press(0)) == list("", "Free points: 3", withBack(buttons)));
 	}
 
 	SECTION("an opted-out stat is on the first page only")
@@ -557,7 +569,7 @@ TEST_CASE("a registered stat shows like a core stat unless it is opted out of fr
 		StatBoxModel box = fixture.box();
 
 		CHECK(box.page().text == text);
-		CHECK(nextPage(box.press(0)) == Page{ "Free points: 3", withBack(kCoreStatButtons) });
+		CHECK(nextPage(box.press(0)) == list("", "Free points: 3", withBack(kCoreStatButtons)));
 	}
 }
 
@@ -607,7 +619,7 @@ struct GroupedBox : Fixture
 	[[nodiscard]] StatBoxModel groupedBox() { return box(8); }
 };
 
-const Page kGroupsPage{ "Free points: 3", { { "Warrior" }, { "Mage" }, { "Thief" }, { "Other" }, { "Back" } } };
+const Page kGroupsPage = list("", "Free points: 3", { { "Warrior" }, { "Mage" }, { "Thief" }, { "Other" }, { "Back" } });
 }
 
 TEST_CASE("stats and Back that fit in one box need no group pages", "[stat_box][groups]")
@@ -615,7 +627,7 @@ TEST_CASE("stats and Back that fit in one box need no group pages", "[stat_box][
 	GroupedBox   fixture;
 	StatBoxModel box = fixture.box(9);
 
-	CHECK(nextPage(box.press(0)) == Page{ "Free points: 3", withBack(kCoreStatButtons) });
+	CHECK(nextPage(box.press(0)) == list("", "Free points: 3", withBack(kCoreStatButtons)));
 }
 
 TEST_CASE("stats and Back that do not fit show one button per group", "[stat_box][groups]")
@@ -627,18 +639,18 @@ TEST_CASE("stats and Back that do not fit show one button per group", "[stat_box
 
 	SECTION("a group shows its stats and assigns points until Back")
 	{
-		const Page warrior{ "Warrior\nFree points: 3",
-			{ { "Strength (STR) 10" }, { "Constitution (CON) 10" }, { "Endurance (END) 10" }, { "Back" } } };
+		const Page warrior = list("Warrior", "Free points: 3",
+			{ { "Strength (STR) 10" }, { "Constitution (CON) 10" }, { "Endurance (END) 10" }, { "Back" } });
 		CHECK(nextPage(box.press(0)) == warrior);
 
 		const PressResult assigned = box.press(1);  // CON
 		CHECK(assigned.deltas == std::vector<AvDelta>{ { .actorValue = "Health", .delta = above(kHealthCurve, 1.0) } });
-		CHECK(nextPage(assigned) == Page{ "Warrior\nFree points: 2",
+		CHECK(nextPage(assigned) == list("Warrior", "Free points: 2",
 										{ { "Strength (STR) 10" }, { "Constitution (CON) 11" }, { "Endurance (END) 10" },
-											{ "Back" } } });
+											{ "Back" } }));
 
 		// Back goes to the groups, and from there to the first page.
-		CHECK(nextPage(box.press(3)) == Page{ "Free points: 2", kGroupsPage.buttons });
+		CHECK(nextPage(box.press(3)) == list("", "Free points: 2", kGroupsPage.buttons));
 		CHECK(nextPage(box.press(4)).buttons == std::vector<Button>{ { "Level Up" }, { "Cancel" } });
 		CHECK(fixture.stats.pendingPoints() == 2);
 	}
@@ -667,7 +679,7 @@ TEST_CASE("registered stats on the group pages", "[stat_box][groups]")
 
 		CHECK(nextPage(box.press(0)).buttons ==
 			  std::vector<Button>{ { "Warrior" }, { "Mage" }, { "Thief" }, { "Mod" }, { "Other" }, { "Back" } });
-		CHECK(nextPage(box.press(3)) == Page{ "Mod\nFree points: 3", { { "Luck 5" }, { "Back" } } });
+		CHECK(nextPage(box.press(3)) == list("Mod", "Free points: 3", { { "Luck 5" }, { "Back" } }));
 	}
 
 	SECTION("a registered stat joins the group it names")
@@ -705,10 +717,10 @@ TEST_CASE("the overview fits one page when its lines do", "[stat_box][pages]")
 {
 	Fixture fixture;
 
-	CHECK(fixture.box(kRoomForAll, 15).page() == Page{ kDefaultStatsText, { { "OK" } } });
+	CHECK(fixture.box(kRoomForAll, 15).page() == overview("", kDefaultStatsText, { { "OK" } }));
 
 	fixture.stats.onPlayerLevelUp(2);
-	CHECK(fixture.box(kRoomForAll, 15).page() == Page{ kDefaultStatsText, { { "Level Up" }, { "Cancel" } } });
+	CHECK(fixture.box(kRoomForAll, 15).page() == overview("", kDefaultStatsText, { { "Level Up" }, { "Cancel" } }));
 }
 
 TEST_CASE("the overview holds as many whole sections per page as fit", "[stat_box][pages]")
@@ -721,9 +733,9 @@ TEST_CASE("the overview holds as many whole sections per page as fit", "[stat_bo
 	{
 		StatBoxModel box = fixture.box(kRoomForAll, 8);
 
-		CHECK(box.page() == Page{ first, { { "Next" }, { "OK" } } });
-		CHECK(nextPage(box.press(0)) == Page{ second, { { "Back" }, { "OK" } } });
-		CHECK(nextPage(box.press(0)) == Page{ first, { { "Next" }, { "OK" } } });
+		CHECK(box.page() == overview("Page 1 / 2", first, { { "Next" }, { "OK" } }));
+		CHECK(nextPage(box.press(0)) == overview("Page 2 / 2", second, { { "Back" }, { "OK" } }));
+		CHECK(nextPage(box.press(0)) == overview("Page 1 / 2", first, { { "Next" }, { "OK" } }));
 		REQUIRE(std::holds_alternative<Page>(box.press(0).next));
 		CHECK(closes(box.press(1)));
 	}
@@ -733,13 +745,26 @@ TEST_CASE("the overview holds as many whole sections per page as fit", "[stat_bo
 		fixture.stats.onPlayerLevelUp(2);
 		StatBoxModel box = fixture.box(kRoomForAll, 8);
 
-		CHECK(box.page() == Page{ first, { { "Level Up" }, { "Next" }, { "Cancel" } } });
-		CHECK(nextPage(box.press(1)) == Page{ second, { { "Level Up" }, { "Back" }, { "Cancel" } } });
-		CHECK(nextPage(box.press(1)) == Page{ first, { { "Level Up" }, { "Next" }, { "Cancel" } } });
+		CHECK(box.page() == overview("Page 1 / 2", first, { { "Level Up" }, { "Next" }, { "Cancel" } }));
+		CHECK(nextPage(box.press(1)) == overview("Page 2 / 2", second, { { "Level Up" }, { "Back" }, { "Cancel" } }));
+		CHECK(nextPage(box.press(1)) == overview("Page 1 / 2", first, { { "Level Up" }, { "Next" }, { "Cancel" } }));
 		REQUIRE(std::holds_alternative<Page>(box.press(1).next));
 		CHECK(closes(box.press(2)));
 		CHECK(fixture.stats.pendingPoints() == 3);
 	}
+}
+
+TEST_CASE("each of several overview pages has its number as the heading", "[stat_box][pages]")
+{
+	Fixture      fixture;
+	StatBoxModel box = fixture.box(kRoomForAll, 7);
+
+	const std::vector<Page> pages = overviewPages(box);
+
+	REQUIRE(pages.size() == 3);
+	CHECK(pages[0] == overview("Page 1 / 3", kWarriorSection, { { "Next" }, { "OK" } }));
+	CHECK(pages[1] == overview("Page 2 / 3", kMageSection + "\n\n" + kThiefSection, { { "Next" }, { "Back" }, { "OK" } }));
+	CHECK(pages[2] == overview("Page 3 / 3", kOtherSection, { { "Back" }, { "OK" } }));
 }
 
 TEST_CASE("a section exactly as long as a page fills it unsplit", "[stat_box][pages]")
@@ -747,10 +772,13 @@ TEST_CASE("a section exactly as long as a page fills it unsplit", "[stat_box][pa
 	Fixture      fixture;
 	StatBoxModel box = fixture.box(kRoomForAll, 4);
 
-	CHECK(overviewPages(box) == std::vector<Page>{ { kWarriorSection, { { "Next" }, { "OK" } } },
-									{ kMageSection, { { "Next" }, { "Back" }, { "OK" } } },
-									{ kThiefSection, { { "Next" }, { "Back" }, { "OK" } } },
-									{ kOtherSection, { { "Back" }, { "OK" } } } });
+	const std::vector<Page> pages = overviewPages(box);
+
+	REQUIRE(pages.size() == 4);
+	CHECK(pages[0] == overview("Page 1 / 4", kWarriorSection, { { "Next" }, { "OK" } }));
+	CHECK(pages[1] == overview("Page 2 / 4", kMageSection, { { "Next" }, { "Back" }, { "OK" } }));
+	CHECK(pages[2] == overview("Page 3 / 4", kThiefSection, { { "Next" }, { "Back" }, { "OK" } }));
+	CHECK(pages[3] == overview("Page 4 / 4", kOtherSection, { { "Back" }, { "OK" } }));
 }
 
 TEST_CASE("a section longer than a page is spread evenly over pages of its own", "[stat_box][pages]")
@@ -779,7 +807,7 @@ TEST_CASE("a section longer than a page is spread evenly over pages of its own",
 		CHECK(pages[3].text == "Luck (1 / 3)\nLuck line 1\nLuck line 2\nLuck line 3");
 		CHECK(pages[4].text == "Luck (2 / 3)\nLuck line 4\nLuck line 5");
 		CHECK(pages[5].text == "Luck (3 / 3)\nLuck line 6\nLuck line 7");
-		CHECK(pages[6] == Page{ kOtherSection, { { "Back" }, { "OK" } } });
+		CHECK(pages[6] == overview("Page 7 / 7", kOtherSection, { { "Back" }, { "OK" } }));
 	}
 
 	SECTION("7 lines at 5 lines per page take 4 and 3 lines")
@@ -803,8 +831,8 @@ TEST_CASE("Back from Level Up returns to the overview page it was opened from", 
 	const std::string second = kThiefSection + "\n\n" + kOtherSection;
 	REQUIRE(nextPage(box.press(1)).text == second);
 
-	REQUIRE(nextPage(box.press(0)) == Page{ "Free points: 3", withBack(kCoreStatButtons) });
-	CHECK(nextPage(box.press(8)) == Page{ second, { { "Level Up" }, { "Back" }, { "Cancel" } } });
+	REQUIRE(nextPage(box.press(0)) == list("", "Free points: 3", withBack(kCoreStatButtons)));
+	CHECK(nextPage(box.press(8)) == overview("Page 2 / 2", second, { { "Level Up" }, { "Back" }, { "Cancel" } }));
 
 	SECTION("after the last point the box shows the first overview page")
 	{
@@ -828,6 +856,7 @@ TEST_CASE("fewer than 2 lines per page count as 2", "[stat_box][pages]")
 	const std::vector<Page> pages = overviewPages(box);
 	CHECK(pages == overviewPages(two));
 	CHECK(pages.size() == 8);
+	CHECK(pages.front().heading == "Page 1 / 8");
 	CHECK(pages.front().text == "Warrior (1 / 3)\nStrength (STR) 10 (0 / 100 XP)");
 }
 
@@ -839,8 +868,8 @@ TEST_CASE("a group list that does not fit one box is split into pages", "[stat_b
 	const std::string second = kThiefSection + "\n\n" + kOtherSection;
 	REQUIRE(nextPage(box.press(1)).text == second);
 
-	const Page firstGroups{ "Level Up (1 / 2)\nFree points: 3", { { "Warrior" }, { "Mage" }, { "Next" }, { "Back" } } };
-	const Page secondGroups{ "Level Up (2 / 2)\nFree points: 3", { { "Thief" }, { "Other" }, { "Back" } } };
+	const Page firstGroups = list("Level Up (1 / 2)", "Free points: 3", { { "Warrior" }, { "Mage" }, { "Next" }, { "Back" } });
+	const Page secondGroups = list("Level Up (2 / 2)", "Free points: 3", { { "Thief" }, { "Other" }, { "Back" } });
 	CHECK(nextPage(box.press(0)) == firstGroups);
 	CHECK(nextPage(box.press(2)) == secondGroups);
 
@@ -853,13 +882,13 @@ TEST_CASE("a group list that does not fit one box is split into pages", "[stat_b
 	{
 		REQUIRE(nextPage(box.press(2)) == firstGroups);
 
-		CHECK(nextPage(box.press(3)) == Page{ second, { { "Level Up" }, { "Back" }, { "Cancel" } } });
+		CHECK(nextPage(box.press(3)) == overview("Page 2 / 2", second, { { "Level Up" }, { "Back" }, { "Cancel" } }));
 	}
 
 	SECTION("a group opened from the second page returns to it")
 	{
 		CHECK(nextPage(box.press(0)) ==
-			  Page{ "Thief\nFree points: 3", { { "Dexterity (DEX) 10" }, { "Perception (PER) 10" }, { "Back" } } });
+			  list("Thief", "Free points: 3", { { "Dexterity (DEX) 10" }, { "Perception (PER) 10" }, { "Back" } }));
 		CHECK(nextPage(box.press(2)) == secondGroups);
 	}
 }
@@ -878,13 +907,13 @@ TEST_CASE("a group whose stats do not fit one box is split into pages", "[stat_b
 	StatBoxModel box = fixture.box(4, 8);
 	REQUIRE(std::holds_alternative<Page>(box.press(0).next));  // Level Up
 
-	const Page firstWarrior{ "Warrior (1 / 3)\nFree points: 3",
-		{ { "Strength (STR) 10" }, { "Constitution (CON) 10" }, { "Next" }, { "Back" } } };
-	const Page secondWarrior{ "Warrior (2 / 3)\nFree points: 3",
-		{ { "Endurance (END) 10" }, { "A 7" }, { "Next" }, { "Back" } } };
+	const Page firstWarrior = list("Warrior (1 / 3)", "Free points: 3",
+		{ { "Strength (STR) 10" }, { "Constitution (CON) 10" }, { "Next" }, { "Back" } });
+	const Page secondWarrior = list("Warrior (2 / 3)", "Free points: 3",
+		{ { "Endurance (END) 10" }, { "A 7" }, { "Next" }, { "Back" } });
 	CHECK(nextPage(box.press(0)) == firstWarrior);
 	CHECK(nextPage(box.press(2)) == secondWarrior);
-	CHECK(nextPage(box.press(2)) == Page{ "Warrior (3 / 3)\nFree points: 3", { { "B 7" }, { "C 7" }, { "Back" } } });
+	CHECK(nextPage(box.press(2)) == list("Warrior (3 / 3)", "Free points: 3", { { "B 7" }, { "C 7" }, { "Back" } }));
 	CHECK(nextPage(box.press(2)) == secondWarrior);
 
 	SECTION("a point assigned on the second page stays on it")
@@ -892,19 +921,19 @@ TEST_CASE("a group whose stats do not fit one box is split into pages", "[stat_b
 		const PressResult assigned = box.press(1);  // Mod:A
 
 		CHECK_FALSE(assigned.error);
-		CHECK(nextPage(assigned) == Page{ "Warrior (2 / 3)\nFree points: 2",
-										{ { "Endurance (END) 10" }, { "A 8" }, { "Next" }, { "Back" } } });
+		CHECK(nextPage(assigned) == list("Warrior (2 / 3)", "Free points: 2",
+										{ { "Endurance (END) 10" }, { "A 8" }, { "Next" }, { "Back" } }));
 	}
 
 	SECTION("Back leads to the previous page, then to the group list")
 	{
 		CHECK(nextPage(box.press(3)) == firstWarrior);
-		CHECK(nextPage(box.press(3)).text == "Level Up (1 / 2)\nFree points: 3");
+		CHECK(nextPage(box.press(3)).heading == "Level Up (1 / 2)");
 	}
 
 	SECTION("the last point from a later page shows the first overview page")
 	{
-		REQUIRE(nextPage(box.press(2)).text.starts_with("Warrior (3 / 3)\n"));
+		REQUIRE(nextPage(box.press(2)).heading == "Warrior (3 / 3)");
 		for (int point = 0; point < 3; ++point) {
 			REQUIRE_FALSE(box.press(0).error);  // Mod:B
 		}
@@ -924,10 +953,10 @@ TEST_CASE("fewer than 4 buttons count as 4", "[stat_box][pages]")
 	StatBoxModel four = fixture.box(4, 4);
 
 	const Page second = nextPage(three.press(1));
-	CHECK(second == Page{ kMageSection, { { "Level Up" }, { "Next" }, { "Back" }, { "Cancel" } } });
+	CHECK(second == overview("Page 2 / 4", kMageSection, { { "Level Up" }, { "Next" }, { "Back" }, { "Cancel" } }));
 	CHECK(second == nextPage(four.press(1)));
 	const Page groups = nextPage(three.press(0));
-	CHECK(groups.text == "Level Up (1 / 2)\nFree points: 3");
+	CHECK(groups.heading == "Level Up (1 / 2)");
 	CHECK(groups == nextPage(four.press(0)));
 	CHECK(nextPage(three.press(2)) == nextPage(four.press(2)));
 }
@@ -950,7 +979,7 @@ TEST_CASE("a button counts only on the page the box showed", "[stat_box]")
 		const PressResult result = box.press(0, shown);
 		CHECK(result.error);
 		const Page page = nextPage(result);
-		CHECK(page == Page{ kDefaultStatsText, { { "Level Up" }, { "Cancel" } } });
+		CHECK(page == overview("", kDefaultStatsText, { { "Level Up" }, { "Cancel" } }));
 		CHECK(nextPage(box.press(0, page)).text == "Free points: 3");
 	}
 

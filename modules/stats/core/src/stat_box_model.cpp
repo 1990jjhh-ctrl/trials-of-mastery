@@ -272,6 +272,9 @@ StatBoxModel::View StatBoxModel::statsView() const
 	std::vector<std::string> texts = overviewTexts();
 	const std::size_t        index = std::min(overviewPage_, texts.size() - 1);
 	View                     result;
+	if (texts.size() > 1) {
+		result.page.heading = std::format("Page {} / {}", index + 1, texts.size());
+	}
 	result.page.text = std::move(texts[index]);
 	const bool levelUp = canAssign();
 	if (levelUp) {
@@ -332,11 +335,10 @@ StatBoxModel::View StatBoxModel::listView(View items, Open back, std::string_vie
 	const std::size_t n = items.actions.size();
 	const std::size_t count = n + 1 > layout_.maxButtons ? partCount(n, layout_.maxButtons - 2) : 1;
 	const std::size_t index = std::min(pageOf(screen_), count - 1);
-	const std::string heading = count > 1 ? partTitle(title, index, count) : std::string(unpagedTitle);
-	const std::string points = freePointsText(service_.pendingPoints());
 
 	View result;
-	result.page.text = heading.empty() ? points : std::format("{}\n{}", heading, points);
+	result.page.heading = count > 1 ? partTitle(title, index, count) : std::string(unpagedTitle);
+	result.page.text = freePointsText(service_.pendingPoints());
 	const Part shown = part(n, count, index);
 	for (std::size_t item = shown.first; item < shown.first + shown.size; ++item) {
 		result.page.buttons.push_back(std::move(items.page.buttons[item]));
