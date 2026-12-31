@@ -1115,7 +1115,7 @@ The lookups of all three must be safe from any thread.
 Not covered:
 
 - **1.6.x:** only 1.7.104 was run.
-- **The death after a lethal fall:** see above.
+- **The death after a lethal fall:** see above. Seen since, in the runs of [G7a](#g7a-end-fall-damage-mitigation).
 - **Why the bandit stayed down at ×2:** seen once.
 
 Follow-up, unassigned, our note: the test build logged once per load `Actor FF000F6E has no race in this game; it keeps its saved race` for a placed bandit whose cell was not loaded; back in that cell, it had its END modifier again. This is existing code, not S10; its cause is not shown.
@@ -1344,6 +1344,9 @@ Follow-up, unassigned, our note: the test build logged once per load `Actor FF00
 - **Verification:** `in-game` plus `log`, steps from the S10 run: a fall from `setpos z` +1000 logs the damage before and after the mitigation, for the player and for an NPC, and Health drops by the mitigated amount; with END at its default base the damage is unchanged; below it, the damage rises; Cushioned applies before the mitigation; at Novice the mitigated damage of a landing is halved, and at Legendary it stays at the mitigated amount, since a landing passes `dontAdjustDifficulty` true (the ragdoll takes the normal difficulty, read only); a ragdoll fall is mitigated too; with skyrim-acrobatics-ng, Safe Fall and the mitigation multiply. Manual check, run by the user by hand: a real jump from a height.
 - **Docs and data:** the comment in effects.h and the `_todo` texts of END's entries, which called the units open, now point to [ST-11](PRD.md#73-effects). Done in #82, the first of G7a and G7b to merge.
 - **Depends on:** S10, C5b, G1, [G6a](#g6a-failed-hook-installs-are-only-logged), [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged). S10 is done ([S10 result](#s10-result)). The curve depends on OQ-11.
+- **Status:** merged (#83, 8f20db5; head a0e732d), 2026-12-31, as planned. The shipped curve is still the placeholder (OQ-11).
+  - In game: all three runs passed before the rebase onto G7b ([G7a.md, Observed](../../modules/stats/tests/ingame/G7a.md#observed)), and two shorter runs with both hooks after it, which list what was not repeated ([G7a.md, Observed with G7b](../../modules/stats/tests/ingame/G7a.md#observed-with-g7b)). Still open for the user: the [manual check](../../modules/stats/tests/ingame/G7a.md#manual-checks), a real jump from a height. Not forced: [G7a.md, Not forced](../../modules/stats/tests/ingame/G7a.md#not-forced). 1.6.x is untested, and that a ragdoll takes the normal difficulty is still only read.
+  - Our choices, not user decisions: those of the S10 result, and what a mitigation that is not finite or a damage too large for a float does (#83's description, "Choices of ours").
 
 #### G7b END breath duration
 
