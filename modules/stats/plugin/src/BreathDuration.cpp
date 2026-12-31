@@ -32,7 +32,14 @@ constexpr REL::ID kSetBreath{ 39351 };
 // The length of kActorUpdate on 1.7.104.
 constexpr std::size_t kActorUpdateScanLength = 0x12C0;
 
-// mov r9, r14: the actor, which kActorUpdate keeps in r14 throughout.
+// movaps xmm1, xmm9 (seconds); mov rcx, [r14 + 0xF8] (process): right before
+// the call of kSetBreath. 0xF8 is where Actor::currentProcess is from 1.6.629
+// on, so the process comes from the actor in r14. Older builds have it at 0xF0
+// and do not match.
+constexpr std::array<std::uint8_t, 11> kActorProcessPrefix{ 0x41, 0x0F, 0x28, 0xC9, 0x49, 0x8B, 0x8E, 0xF8, 0x00, 0x00,
+	0x00 };
+
+// mov r9, r14: the actor, which kActorProcessPrefix takes the process from.
 constexpr MoveToR9 kActorToR9{ 0x4D, 0x89, 0xF1 };
 
 using SetBreath = void (*)(RE::AIProcess*, float);
@@ -114,7 +121,15 @@ std::expected<std::size_t, std::string> hookBreath(const AddressLookup& ids)
 		return std::unexpected(std::format("the breath countdown ({}) was not found: it calls {} {} times, not once",
 			kActorUpdate.id(), kSetBreath.id(), calls.size()));
 	}
-	const auto call = function + calls.front();
+	// The stub passes r14 on as the actor, so a build that keeps the actor
+	// elsewhere must not be patched.
+	const auto actorCode = testHidesSite(kSetBreath.id()) ? std::span<const std::uint8_t>{} : code;
+	const auto found = findCallAfter(actorCode, function, kActorProcessPrefix, target);
+	if (!found) {
+		return std::unexpected(std::format("the breath countdown ({}) does not take the process of an actor in r14: {}",
+			kActorUpdate.id(), found.error()));
+	}
+	const auto call = function + found->offset;
 	auto&      trampoline = SKSE::GetTrampoline();
 	if (const auto room = checkTrampoline(trampoline, kBreathDurationTrampolineSize, std::array{ call + kNearCallLength });
 		!room) {
@@ -125,7 +140,7 @@ std::expected<std::size_t, std::string> hookBreath(const AddressLookup& ids)
 	if (!writeNearCall(trampoline, call, stub)) {
 		return std::unexpected(std::format("the breath countdown ({}) could not be written", kActorUpdate.id()));
 	}
-	return calls.front();
+	return found->offset;
 }
 }
 

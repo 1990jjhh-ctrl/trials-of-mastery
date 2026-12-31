@@ -122,7 +122,8 @@ void testRegisterCsfCommands();
 //   For "write <ID> 0" with the ID of a virtual table, its first function.
 // - "site <ID>": the damage, crit, breath or fall call to hook in the function
 //   with that ID is not found, or the function in the virtual table with that ID
-//   is not the game's.
+//   is not the game's. With 39351, the bytes before the breath call are not
+//   found, though the call is.
 // - "skill-id": CSF skills' IDs cannot be read.
 
 // The Address Library file to check in place of `real`.
