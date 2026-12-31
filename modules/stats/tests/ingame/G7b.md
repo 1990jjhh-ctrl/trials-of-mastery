@@ -46,7 +46,7 @@ Each time may be off by 0.1 s.
 
 ## Runs
 
-Each run starts the game in `qasmoke` and ends with a stop. Runs 2 and 3 load the save `tomg7bup` of run 1. The bridge deletes its save folder when a run stops, so copy `tomg7bup.ess` and `tomg7bup.skse` out of it before the stop of run 1, and pass them to the later starts with `saves` of `start_run`. If run 1 gets close to 30 minutes, stop, and do its remaining steps in a second start from the same save.
+Each run starts the game in `qasmoke` and ends with a stop. Runs 2 to 4 load the save `tomg7bup` of run 1. The bridge deletes its save folder when a run stops, so copy `tomg7bup.ess` and `tomg7bup.skse` out of it before the stop of run 1, and pass them to the later starts with `saves` of `start_run`. If run 1 gets close to 30 minutes, stop, and do its remaining steps in a second start from the same save. The player of that save is at the surface, so the count can begin right after the load, before the way down; the times then count from there.
 
 1. **Install, and the breath of the player and of an NPC.** Test DLL, no failure file.
    - **Install.** `Trampoline near SkyrimSE.exe at 0x…, 0xbf bytes`. After the `Crit chance` lines: `Breath duration: hooked the breath countdown at 37348 + 0x817; installed on thread <T>`. No `has the game's breath this session` line.
@@ -65,6 +65,9 @@ Each run starts the game in `qasmoke` and ends with a stop. Runs 2 and 3 load th
    - `Trampoline near SkyrimSE.exe at 0x…, 0xb1 bytes`, the `Breath duration` install line of run 1, and no `Test` line.
    - `load tomg7bup`, the rates, `player.getav health`, down. After about 30 s `player.getav health` is unchanged; after about 45 s it is lower.
    - The log has one `first actor with stats under water` line per thread, and nothing more per frame.
+4. **The actor is not in r14.** Test DLL. Failure file `site 39351`, which hides the bytes before the call but not the call.
+   - `Breath duration: the breath countdown (37348) does not take the process of an actor in r14: the bytes before the call occur 0 times, not once; every actor has the game's breath this session`. The other install lines are those of run 1.
+   - `load tomg7bup`, the rates, down: as in run 2, the first `no kind` damage line comes about 20 s after the count begins, with no `Test breath` and no `first actor with stats under water` line.
 
 ## Manual checks
 
@@ -79,7 +82,7 @@ For the user, by hand, with the test DLL, `g7b-breath.json` and any save:
 
 ## Observed
 
-All three runs passed on 2026-12-27, 02:31 to 02:43 by the log, on the code of e938162; the commit after it only adds this file. Skyrim 1.7.104, the test DLL in runs 1 and 2, the release DLL in run 3. No crash log and no message box from a plugin seen. The install and error lines were the required ones, with 0xbf bytes in runs 1 and 2 and 0xb1 in run 3. Values marked *console* were read in the console, and those marked *waits* come from the time between commands; the others are from the log.
+Runs 1 to 3 passed on 2026-12-27, 02:31 to 02:43 by the log, on the code of e938162; the commit after it only adds this file. Skyrim 1.7.104, the test DLL in runs 1 and 2, the release DLL in run 3. No crash log and no message box from a plugin seen. The install and error lines were the required ones, with 0xbf bytes in runs 1 and 2 and 0xb1 in run 3. Values marked *console* were read in the console, and those marked *waits* come from the time between commands; the others are from the log.
 
 **Run 1.** The player:
 
@@ -104,3 +107,11 @@ All three runs passed on 2026-12-27, 02:31 to 02:43 by the log, on the code of e
 **Run 3.** Health 1000 before the dive and after about 32 s under water, 743.02 about 11 s later (*console*, *waits*). That fits drowning from about 40 s on at 80 per second; the release DLL logs no time for it. One `first actor with stats under water` line, on thread 376, 0.7 s after the load and so before the dive that was timed; the dive itself added no line. Only the player was under water. No `Test` line.
 
 **Read in the code of 1.7.104, not seen by itself:** the game lets the player drown when the seconds left minus the frame's time are below 0, whatever the hook wrote. So above factor 1, where the stored seconds only creep towards 0 at the end, the damage still starts on time, as the table shows for factor 2.
+
+### Observed with the check of the register
+
+The check that run 4 forces to fail came after the runs above. With it, on the code of d6f6e74, the install and one dive of run 1, and run 4, passed on 2026-12-31, 18:22 to 18:27 by the log. Skyrim 1.7.104, the test DLL. 0xcd bytes in both, since the trampoline now also holds the hook of [G7a](G7a.md). No crash log and no message box seen. The other steps of run 1, and runs 2 and 3, were not repeated.
+
+**Run 1, the install and one dive.** Every hook installed, the breath hook at 37348 + 0x817, with no error line. After the load of `tomg7bup`, `begins, 20.00 s left, factor x2` came 0.8 s after the load and about 9 s before the way down (*waits*). `used up after 39.98 s, factor x2`; the first damage line has its time stamp and none is earlier.
+
+**Run 4.** The required error line, the only one in the log; the other hooks installed, the fall damage after it included. The first damage line came 20.8 s after the load of `tomg7bup` and about 20 s after going down (*waits*), although END was at +20. No `Test breath` and no `first actor with stats under water` line.
