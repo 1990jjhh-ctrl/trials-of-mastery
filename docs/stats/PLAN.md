@@ -1275,7 +1275,7 @@ What the game's code asks of the menu (*read*):
 - `UI::modal` keeps the journal and the skills menu from the input (52200). Any modal menu that closes clears it, also a message box above ours, so the menu sets it again in `AdvanceMovie` (*seen*).
 - CommonLibSSE-NG's `IMenu::AdvanceMovie` gives the movie the current time in place of the interval (compare 82307), so the menu overrides it.
 
-What this means for the tasks is in [U3](#u3-stat-menu) and [U4](#u4-the-stat-box-in-the-stat-menu).
+What this means for the tasks is in [U3a](#u3a-the-stat-menus-swf-and-its-check-in-ci), [U3](#u3-stat-menu) and [U4](#u4-the-stat-box-in-the-stat-menu).
 
 Not covered:
 
@@ -1660,6 +1660,27 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 - **Status:** dropped for v1 (user decision, 2026-11-27, D8). No task depends on it, and it is not in the order below. ST-25 stays a Could in the PRD; nothing in v1 implements it.
 - **Why:** the only route S2 tried, a HUD message sent when the skills menu opens, is not visible over the skills menu, nor after it closes ([S2 result](#s2-result)). Other routes were not tried.
 - **Original scope, kept for a later version:** show the key hint in the skills menu, only if this works without changing that menu (ST-25); `in-game`: the hint is visible, and the skills menu is unchanged with SkyUI and with CSF. It would depend on U1.
+
+#### U3a The stat menu's `.swf` and its check in CI
+
+- **Goal:** the menu's movie, built from sources in the repository, with the finished file next to them and a CI job that checks that they match (D11).
+- **Covers:** D11, [§8](PRD.md#8-constraints) (the menu file), ST-21 and ST-24 (layouts, sizes).
+- **Scope:** `modules/stats/menu/` (the XML file, the script, the build script and the finished `.swf`), a script that fetches the tools, a job in [ci.yml](../../.github/workflows/ci.yml), and the lines on both in [README.md](../../README.md#build-and-test) and [CONTRIBUTING.md](../../CONTRIBUTING.md#ci). No plugin code.
+- **Interfaces:**
+  - The movie starts from the prototype's `FitPages()` and `ShowPage()` ([S11 result](#s11-result)) and changes them:
+    - each text comes as a name and a rest (C9f), so the movie no longer guesses where the name ends;
+    - without a heading, the text and the actions of an overview move up, and `FitPages()` leaves the heading out of the height;
+    - a list can have a heading and the free points (`Warrior (1 / 2)`, `Free points: 3`). The prototype had only the points. Both go on one line (assumption 21);
+    - the smallest and largest sizes are those of the S11 result, and 15 lines give 900×531 with a heading and 900×479 without.
+  - The build is the prototype's `build-swf.sh`. FFDec ends with success even when it leaves out a script that it cannot compile, so the build reads the script back.
+  - **The tools, pinned:** a script downloads FFDec's `ffdec_cli_26.7.0.zip` (published SHA-256 `f9ae9be3a88d821b18ba26eec6c552ddd1e6fbb7943b9af833379d1bcbdebc20`) and a Java runtime from fixed URLs and checks each against a SHA-256 in the repository, before anything runs. CI and a developer who changes the movie use the same script. The normal build and the plugin's users need neither.
+  - **The check:** a job of its own, without the cross toolchain, builds the file again and compares it byte for byte with the committed one.
+  - **Not built or tried yet:** the download script and the job. The same bytes were seen only on one machine, with OpenJDK 21.0.13.1. If another Java runtime or machine gives other bytes, the check compares the unpacked contents instead.
+- **Verification:**
+  - CI: the job passes; on a trial commit that changes only the script, it fails; with a wrong checksum, the download script stops before it runs the tool. The pull request links the runs.
+  - Two builds on the development machine and the one in CI give the same file.
+  - What the movie looks like is checked in [U3](#u3-stat-menu).
+- **Depends on:** S11. **Parallel** with C9f and with every task that does not change `ci.yml`.
 
 #### U3 Stat menu
 
