@@ -100,6 +100,10 @@ void testLogBoxUnanswered(std::string_view name);
 // in the skills menu or while a message box waits.
 void testLogKey(const RE::ButtonEvent& button, std::uint32_t keyCode, const KeyContext& context);
 
+// The most buttons of a stat box page: `asked`, or what the test command
+// "buttons" set.
+[[nodiscard]] std::size_t testMaxButtons(std::size_t asked);
+
 // Hooks the game's crit roll, only to log it. It takes the trampoline memory
 // that testTrampolineSize() asks for on top of the plugin's.
 void                      testHookCritRoll(const AddressLookup& ids);
@@ -118,7 +122,12 @@ void                      testHookCritRoll(const AddressLookup& ids);
 // <0 to 5>" sets the difficulty the menu sets. One is
 // for the crits: "critshift <name> <amount>" sets a crit shift under the test's
 // key and the name, which returns the amount, also nan, inf or -inf, at every
-// attack; 0 removes it. The skyrim-mcp bridge can neither call
+// attack; 0 removes it. Five are for the stat box: "register <stat> <0 or 1>"
+// registers a stat that the stats table has, with free points for 1; "claim
+// <owner> 1" claims point assignment until the game ends; "points player <n>"
+// sets the free points pending; "active <stat> <n>" sets the player's active
+// points of the stat; and "buttons box <n>" sets the most buttons of a page, 0
+// for the plugin's own. The skyrim-mcp bridge can neither call
 // CSF's interface nor open the console, but it can close a menu. Call once,
 // at kDataLoaded.
 void testRegisterCsfCommands();

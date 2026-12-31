@@ -11,6 +11,7 @@
 #include "tom/stats/core/code_scan.h"
 #include "tom/stats/core/kept_record.h"
 #include "tom/stats/core/stat_box_key.h"
+#include "tom/stats/core/stat_registry.h"
 #include "tom/stats/core/stats_service.h"
 
 #include <algorithm>
@@ -126,11 +127,12 @@ void applyTestChangeIfAsked()
 }
 
 // The verbs of kTestCsfFile.
-constexpr std::array<std::string_view, 8> kTestVerbs{ "advance", "increment", "modifier", "skillxp", "place", "npc",
-	"difficulty", "critshift" };
+constexpr std::array<std::string_view, 13> kTestVerbs{ "advance", "increment", "modifier", "skillxp", "place", "npc",
+	"difficulty", "critshift", "register", "claim", "points", "active", "buttons" };
 
-// One line of kTestCsfFile; `skill` is the stat for "modifier", a form ID for
-// "place" and "npc", "player" for "difficulty" and a name for "critshift".
+// One line of kTestCsfFile; `skill` is the stat for "modifier", "register" and
+// "active", a form ID for "place" and "npc", "player" for "difficulty" and
+// "points", a name for "critshift" and "claim", and "box" for "buttons".
 struct CsfCommand
 {
 	std::string verb;
@@ -149,7 +151,7 @@ bool convertible(const CsfCommand& command)
 	if (command.verb == "advance") {
 		return std::isfinite(command.amount) && std::abs(command.amount) <= (std::numeric_limits<float>::max)();
 	}
-	if (command.verb == "modifier" || command.verb == "npc") {
+	if (command.verb == "modifier" || command.verb == "npc" || command.verb == "points" || command.verb == "active") {
 		return command.amount >= (std::numeric_limits<std::int32_t>::min)() &&
 		       command.amount <= (std::numeric_limits<std::int32_t>::max)() &&
 		       std::trunc(command.amount) == command.amount;
@@ -214,8 +216,9 @@ std::vector<CsfCommand> readCsfCommands()
 			SKSE::log::error(
 				"Test CSF command \"{}\": not \"advance <skill> <magnitude>\", "
 				"\"increment <skill> <count>\", \"modifier <stat> <amount>\", \"skillxp <skill key> <m>\", "
-				"\"place <NPC> <count>\", \"npc <reference> <amount> [stat]\", \"difficulty player <0 to 5>\" or "
-				"\"critshift <name> <amount>\"; skipped",
+				"\"place <NPC> <count>\", \"npc <reference> <amount> [stat]\", \"difficulty player <0 to 5>\", "
+				"\"critshift <name> <amount>\", \"register <stat> <0 or 1>\", \"claim <owner> 1\", "
+				"\"points player <n>\", \"active <stat> <n>\" or \"buttons box <n>\"; skipped",
 				line);
 			continue;
 		}
@@ -346,8 +349,78 @@ void runCritShiftCommand(const CsfCommand& command)
 		command.amount == 0.0 ? "removed" : std::format("returns {}", command.amount));
 }
 
+// The most buttons of a stat box page, or 0 for the plugin's own.
+std::atomic<std::size_t> g_maxButtons{ 0 };
+
+// Registers the stat, as the API (A1) will for another module.
+void registerTestStat(StatsService& service, const CsfCommand& command, TestChange& change)
+{
+	auto deltas = service.registerStat(StatId{ command.skill },
+		command.amount != 0.0 ? FreePoints::Granted : FreePoints::OptedOut);
+	if (!deltas) {
+		change.errors.push_back(deltas.error().message);
+		return;
+	}
+	change.deltas = std::move(*deltas);
+}
+
+void setActivePoints(StatsService& service, const CsfCommand& command, TestChange& change)
+{
+	const StatId stat{ command.skill };
+	const auto   reading = service.read(service.player(), stat);
+	if (!reading) {
+		change.errors.push_back(reading.error().message);
+		return;
+	}
+	record(change, service.player(),
+		service.setValues(service.player(), stat,
+			StatValue{ .base = reading->base,
+				.accumulated = reading->accumulated,
+				.active = static_cast<std::int32_t>(command.amount),
+				.xp = 0.0 }),
+		"active points");
+}
+
+// The commands for the stat box that change the stats service.
+TestChange applyBoxCommand(StatsService& service, const CsfCommand& command)
+{
+	TestChange change;
+	if (command.verb == "register") {
+		registerTestStat(service, command, change);
+	} else if (command.verb == "claim") {
+		service.claimPointAssignment(command.skill);
+	} else if (command.verb == "points") {
+		record(change, service.restorePendingPoints(static_cast<std::int32_t>(command.amount)), "pending points");
+	} else {
+		setActivePoints(service, command, change);
+	}
+	return change;
+}
+
+void runBoxCommand(const CsfCommand& command)
+{
+	const auto change = withService([&](StatsService& service) { return applyBoxCommand(service, command); });
+	if (!change || !change->errors.empty()) {
+		SKSE::log::error("Test command: {} {} {} not done: {}", command.verb, command.skill, command.amount,
+			change ? change->errors.front() : "no stats service");
+		return;
+	}
+	SKSE::log::info("Test command: {} {} {} set", command.verb, command.skill, command.amount);
+	applyAvDeltas("test command", change->deltas);
+}
+
 void runCsfCommand(const CsfCommand& command)
 {
+	constexpr std::array<std::string_view, 4> boxVerbs{ "register", "claim", "points", "active" };
+	if (std::ranges::find(boxVerbs, command.verb) != boxVerbs.end()) {
+		runBoxCommand(command);
+		return;
+	}
+	if (command.verb == "buttons") {
+		g_maxButtons = static_cast<std::size_t>(command.amount);
+		SKSE::log::info("Test command: buttons {} {} set", command.skill, command.amount);
+		return;
+	}
 	if (command.verb == "critshift") {
 		runCritShiftCommand(command);
 		return;
@@ -926,6 +999,12 @@ void testLogKey(const RE::ButtonEvent& button, std::uint32_t keyCode, const KeyC
 	SKSE::log::info("Test key: {} down, user event '{}'; skills menu {}, typing {}, message box waiting {}", keyCode,
 		button.GetUserEvent().c_str(), context.skillsMenuOpen ? "open" : "closed", context.typing,
 		context.messageBoxWaiting);
+}
+
+std::size_t testMaxButtons(std::size_t asked)
+{
+	const std::size_t set = g_maxButtons;
+	return set != 0 ? set : asked;
 }
 
 void testHookCritRoll(const AddressLookup& ids)

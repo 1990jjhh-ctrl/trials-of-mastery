@@ -124,7 +124,7 @@ Opened buildBox(StatsService& service)
 	if (!g_box.tables || (!g_box.open.expired() && messageBoxWaiting())) {
 		return opened;
 	}
-	const StatBoxLayout layout{ .maxButtons = kMaxButtons, .linesPerPage = g_box.linesPerPage };
+	const StatBoxLayout layout{ .maxButtons = testMaxButtons(kMaxButtons), .linesPerPage = g_box.linesPerPage };
 	StatBoxModel        model(service, *g_box.tables, g_box.sections, layout);
 	opened.page = model.page();
 	opened.errors = model.errors();
