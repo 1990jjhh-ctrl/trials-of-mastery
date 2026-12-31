@@ -1735,45 +1735,73 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 
 #### U3 Stat menu
 
-- **Goal:** the plugin can show a `Page` (C9e) in a menu of its own, built the way S11 recommends and the user approved.
+- **Goal:** the plugin can show a `Page` (C9e, C9f) in a menu of its own, with the movie of U3a, the way S11 found and the user approved.
 - **Covers:** ST-21 and ST-24 (layouts, input), D10.
-- **Scope:** new files in `modules/stats/plugin/src/` (`StatMenu.h`, `StatMenu.cpp`), the menu's own files and their build as S11 names them, a test command in the test build. `StatBox.cpp` stays as it is.
-- **Interfaces** (proposed, the shape of [MessageBox.h](../../modules/stats/plugin/src/MessageBox.h), so that U4 can swap one for the other; S11 may change them):
+- **Scope:** new files in `modules/stats/plugin/src/` (`StatMenu.h`, `StatMenu.cpp`), the install line, a test command in the test build, and fixes to the movie that the game shows to be needed. `StatBox.cpp` stays as it is.
+- **Interfaces** (proposed; the callbacks have the shape of `MessageBoxAnswer` in [MessageBox.h](../../modules/stats/plugin/src/MessageBox.h)):
 
   ```cpp
-  // As MessageBoxAnswer: gets the index of the pressed button.
-  using MenuAnswer = std::function<void(std::size_t button)>;
+  struct MenuView
+  {
+      Page              page;
+      std::vector<Page> all;  // all pages of its overview or list, for the size
+      PageChange        change = PageChange::Opened;
+  };
+
+  // Exactly one of them is called for each view that showStatMenu() takes.
+  struct MenuCallbacks
+  {
+      std::function<void(std::size_t button)> pressed;
+      std::function<void()>                   failed;  // the menu cannot be used
+      std::function<void()>                   closed;  // it went away without a press
+  };
 
   [[nodiscard]] std::expected<void, std::string> checkStatMenu(const AddressLookup& ids);
-  [[nodiscard]] bool showStatMenu(const Page& page, MenuAnswer answer);
+  // False if it refuses the view; then it calls none of the callbacks.
+  [[nodiscard]] bool showStatMenu(MenuView view, MenuCallbacks callbacks);
+  // From the showStatMenu() that opens the menu until it has closed or failed.
   [[nodiscard]] bool statMenuOpen();
   ```
 
-  - The answer may show the next page, which takes the place of the last one without the menu closing in between.
-  - Escape and B press `Page::cancelButton`. A `Button` with a `row` shows it in place of its `text`.
+  - **Taken from the prototype** ([S11 result](#s11-result)): the depth, the context and the flags, a creator that never returns `nullptr`, setting `modal` again, and the own `AdvanceMovie`.
+  - `checkStatMenu()` checks the Address Library IDs that the menu's library calls need; the prototype does not.
+  - **A file that cannot be used:** the game loads the movie only after `showStatMenu()` has returned, so its return value cannot report it. The menu asks for `ShowPage`; if that is missing, it logs why, answers `kShow` with `kIgnore` and calls `failed`. That a message box can open from there is not tried. If it cannot, the plugin loads the movie once beforehand (not tried either).
+  - `pressed` may show the next view, which takes the place of the last one without the menu closing in between. If it shows none, the menu closes.
+  - **Open from the request on:** `showStatMenu()` only queues the request, and the menu opens later. `statMenuOpen()` is true from the call on, so that nothing opens a second box in between. It turns false before `closed` or `failed` is called, and after a press that shows no next view, once the menu has closed. While it is true, a `showStatMenu()` from anywhere but `pressed` is refused and logged, and the open menu stays as it is.
+  - **`PageChange`:** `Opened` and `Turned` measure the panel from `all` and put the highlight on the first button. `PointSpent` and `Unchanged` keep both the panel and the highlight, so neither changes under the cursor.
+  - **The pause** (assumption 21) starts when a page is shown, also the first one. A button with a `row` spends a point, so the menu needs no knowledge of stats for it. An ignored press is logged and calls nothing.
+  - Escape and B press `Page::cancelButton`, without the pause. A `Button` with a `row` shows it in place of its `text`.
   - The menu knows pages and buttons only, no stats, so that another menu can be built from it. Whether the class menu ([PR-8](../professions/PRD.md#7-requirements)) uses it is decided in the professions module: modules meet only through the public API ([overview §2](../PRD.md#2-modules)), and this task adds nothing to it.
 - **Verification:** `in-game` plus `log`, steps in `modules/stats/tests/ingame/U3.md`, with pages from the test command:
-  - both layouts, with the shortest and the longest texts, and a list with the most rows (screenshots);
+  - both layouts, with the shortest and the longest texts, 20 lines, and 14 rows and "Back" (screenshots): the sizes of the S11 result, the same panel on all pages, shortened names with their values, also a name with a bracket;
+  - 15 lines on one of several pages, with the heading (900×531), and 15 lines on a single page, without it and with the text at the top (900×479, calculated in S11);
+  - a list with a heading shows it and the free points (assumption 21);
+  - two `showStatMenu()` in a row, before the menu opens, and one more while it is open: one menu with the first view, the others refused and logged, none of their callbacks called;
+  - after a point is spent, the highlight and the panel stay, with the keyboard and with the mouse;
+  - the pause: a double click and a double Return on "Level Up", and a double click on "Back" on the second page of a list, with 0.1 s and with 0.3 s between the presses (gaps read from the log), spend no point; two clicks on "Next" 0.3 s apart both count. S11 did not reach 0.3 s;
   - every button by mouse and by keyboard, Escape on each layout; the skills menu behind does not react, and is usable afterwards;
   - the Journal key opens nothing over the menu;
   - with SkyUI, and with the vanilla files overlaid; over a CSF skill menu, as S11 found;
-  - a menu that cannot load is logged, with no crash (forced in the test build).
+  - a missing file, a cut-off one and another valid movie: each is logged and calls `failed`, a message box opens from there, no crash;
   - Manual checks by the user: a real gamepad, B included; the game with SkyUI switched off; other resolutions than the bridge can set.
-- **Depends on:** S11 and the user's approval of its result, C9e.
+- **Depends on:** U3a, C9f. S11 is done, and the user approved its result.
 
 #### U4 The stat box in the stat menu
 
 - **Goal:** the stat box opens as the menu of U3 instead of the message box.
 - **Covers:** ST-19, ST-21, ST-22, ST-24, D10.
-- **Scope:** `StatBox.cpp` and `StatBox.h`, the test hooks they use, and the INI comment on the lines per page; in [LevelUps.cpp](../../modules/stats/plugin/src/LevelUps.cpp) only the order of the installs (below). The core's `StatBoxModel`, `StatBoxSections`, number format, `opensStatBox()` and `LevelUpBatch` are used as they are.
+- **Scope:** `StatBox.cpp` and `StatBox.h`, the test hooks they use, the comment on `LinesPerPage` in [the INI](../../modules/stats/data/trials-of-mastery-stats.ini) (a heading does not count, the menu shows at most 20, and only the message box wraps long lines), and one sentence in U1.md (below); in [LevelUps.cpp](../../modules/stats/plugin/src/LevelUps.cpp) only the order of the installs (below). The core's `StatBoxModel`, `StatBoxSections`, number format, `opensStatBox()` and `LevelUpBatch` are used as they are.
 - **Interfaces:**
-  - `showPage()` calls `showStatMenu()`. The way from a press to the service and the `AvDelta`s, the answer to a page that has changed, and the opening by key and after level-ups stay U1's.
-  - What asks `messageBoxWaiting()` today, the key and the check for a box that is open already, also asks `statMenuOpen()`. Both are game calls and are read before `withService()`, not inside it, which [Service.h](../../modules/stats/plugin/src/Service.h) forbids. `buildBox()` in U1's StatBox.cpp calls `messageBoxWaiting()` inside it (from the review of #86; left for this task, no failure known).
-  - The display is chosen when the box opens, and `StatBoxLayout` gets its limits: those S11 measured for the menu, U1's for the message box.
-  - If the menu cannot load, that is logged and the message box opens instead (ST-24), with U1's labels. If the failure shows only after the model was built with the menu's limits, the message box gets a new model with U1's limits (at most 10 buttons). Only if neither can be used is the box off, with the points pending (D9).
+  - `showPage()` calls `showStatMenu()` with the page, the model's `pages()` and the `PageChange` (C9f), all copied out of `withService()`. The way from a press to the service and the `AvDelta`s, the answer to a page that has changed, and the opening by key and after level-ups stay U1's.
+  - What asks `messageBoxWaiting()` today, the key and the check for a box that is open already, also asks `statMenuOpen()`. For the second, `statMenuOpen()` alone is enough, since no other mod opens this menu; if `showStatMenu()` still refuses, the box just built is dropped, and `g_box.open` stays with the first. `messageBoxWaiting()` and `statMenuOpen()` are read before `withService()`, not inside it, which [Service.h](../../modules/stats/plugin/src/Service.h) forbids. `buildBox()` in U1's StatBox.cpp calls `messageBoxWaiting()` inside it (from the review of #86; left for this task, no failure known).
+  - The display is chosen when the box opens, and `StatBoxLayout` gets its limits. For the menu: `maxButtons` 15, and `linesPerPage` from the INI, but at most 20 (assumption 21). For the message box: U1's.
+  - If the menu cannot load, that is logged and the message box opens instead (ST-24), with U1's labels. The failure shows only when the menu opens (`failed`, U3), so after the model was built with the menu's limits; the message box then gets a new model with U1's limits (at most 10 buttons). For the rest of the session, the box opens as a message box at once (our choice). Only if neither can be used is the box off, with the points pending (D9).
+  - If the game closes the menu without a press (`closed`, U3), the box is closed and the points stay pending.
+  - The skills menu can be told to close behind our menu, and then closes only after it. So `SkillsMenuClose` in LevelUps.cpp can come late, and can open the box again for level-ups that ran meanwhile. `StatsMenu` can also open on another thread than the menu's (CSF), so what listens to it follows assumption 15.
   - `installLevelUpHandling()` registers the skills menu's close sink before the level-up hook, as [G6a's follow-up](#g6a-failed-hook-installs-are-only-logged) asks, unless another task has changed it by then.
-- **Verification:** `in-game` plus `log`, steps in `modules/stats/tests/ingame/U4.md`: the flows of [U1.md](../../modules/stats/tests/ingame/U1.md#runs), runs 1 to 6, in the menu, among them a level-up behind the open menu, level-ups interrupted by closing the skills menu, a claim, paged lists, save and load, and the release DLL; Escape on every kind of page, with the points and the skills menu as ST-24 says; with a menu that cannot load (forced in the test build), the message box opens and a point can be spent. Manual checks as in U3.
-- **Depends on:** U3, C9e.
+- **Verification:** `in-game` plus `log`, steps in `modules/stats/tests/ingame/U4.md`: the flows of [U1.md](../../modules/stats/tests/ingame/U1.md#runs), runs 1 to 6, in the menu, among them a level-up behind the open menu, level-ups interrupted by closing the skills menu, a claim, paged lists, save and load, and the release DLL; Escape on every kind of page, with the points and the skills menu as ST-24 says; with a menu that cannot load (forced in the test build), the message box opens and a point can be spent, with SkyUI's and with the vanilla one, which C9e was not run with. An INI with more than 20 lines per page still gives pages of at most 20 in the menu, and all of them in the message box. Manual checks as in U3.
+- **Also here,** from the verification of C9e (PR #88): [U1.md](../../modules/stats/tests/ingame/U1.md#runs-with-c9e) says "Every step as required" for run 1 with C9e; add that the step with the R key was seen in the log only.
+- **Depends on:** U3, C9f.
 
 ### Phase 6: API
 
@@ -1881,8 +1909,8 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 ### Order and parallelism
 
 - Sequential path: T1.1, then C4 and C1 and C2, then C3, C5, C5a, C6, C7, C8, C7a, G1, G2, G3, G5, U1, A1, A2, A3, K1, V1. U2 is dropped for v1 (D8) and is not in the order.
-- The stat menu (D10): S11 and C9e after U1, in parallel; then U3, once the user has approved S11's result; then U4. Only V1 waits for them, since it tests the release. For the tasks next to them:
-  - A1 and A2 fill `StatBoxSections`, which stays as it is, so they need neither the menu nor a change for it. A1, C9e and U4 all change `StatBox.cpp`: whichever of them merges later is rebased.
+- The stat menu (D10): S11 is done. C9f follows C9e; U3a needs neither and can start at once. Then U3, then U4. Only V1 waits for them, since it tests the release. For the tasks next to them:
+  - A1 and A2 fill `StatBoxSections`, which stays as it is, so they need neither the menu nor a change for it. A1, C9e, C9f and U4 all change `StatBox.cpp`: whichever of them merges later is rebased.
   - K1 keeps the message box and `MessageBox.h` (assumption 21).
   - G9, G10 and G11 share only the places listed below with U3 and U4 (the install list and the test hooks).
 - Parallel tracks:
