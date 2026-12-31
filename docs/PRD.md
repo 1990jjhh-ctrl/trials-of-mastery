@@ -12,7 +12,7 @@ Trials of Mastery replaces vanilla Skyrim leveling with trained stats, professio
 
 | Module | Purpose | Ships as | Depends on | PRD |
 | --- | --- | --- | --- | --- |
-| Stats | Trained stats replace the vanilla level-up reward | DLL, INI, JSON | none | [stats/PRD.md](stats/PRD.md) |
+| Stats | Trained stats replace the vanilla level-up reward | DLL, INI, JSON, SWF | none | [stats/PRD.md](stats/PRD.md) |
 | Professions | Classes for the player and all actors | to be decided | Stats | [professions/PRD.md](professions/PRD.md), [classes.md](professions/classes.md) |
 | Mastery | Realms, class trials, Ascensions, world strength | to be decided | Stats, Professions | [mastery/PRD.md](mastery/PRD.md) |
 | Luck | LUC from divine favour | to be decided | Stats | [luck/PRD.md](luck/PRD.md) |
