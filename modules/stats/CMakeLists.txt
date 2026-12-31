@@ -22,6 +22,7 @@ add_library(tom_stats_core STATIC
     core/src/skill_level_ups.cpp
     core/src/skill_xp.cpp
     core/src/stat_box_format.cpp
+    core/src/stat_box_key.cpp
     core/src/stat_box_model.cpp
     core/src/stat_box_sections.cpp
     core/src/stat_registry.cpp
@@ -64,6 +65,7 @@ if(TOM_BUILD_TESTS)
         tests/unit/skill_level_ups_test.cpp
         tests/unit/skill_xp_test.cpp
         tests/unit/stat_box_format_test.cpp
+        tests/unit/stat_box_key_test.cpp
         tests/unit/stat_box_model_test.cpp
         tests/unit/stat_box_sections_test.cpp
         tests/unit/stat_registry_test.cpp
