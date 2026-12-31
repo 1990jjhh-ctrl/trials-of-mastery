@@ -51,7 +51,8 @@ struct PressResult
 	// (ST-10); the game layer applies them to the player.
 	std::vector<AvDelta> deltas;
 	// Why the press changed nothing, for the log: a button the page does not
-	// have, or a free point the service did not assign.
+	// have, a page that changed while it was shown, or a free point the
+	// service did not assign.
 	std::optional<Error> error;
 };
 
@@ -123,6 +124,12 @@ public:
 
 	// Presses the button with that index on the current page.
 	[[nodiscard]] PressResult press(std::size_t button);
+
+	// Presses the button of a message box that shows the page `shown`. When
+	// the page has changed since, such as by a level-up that granted points
+	// behind the open box, the button may mean something else now: then it
+	// presses nothing, and the result holds the current page and the error.
+	[[nodiscard]] PressResult press(std::size_t button, const Page& shown);
 
 	// The section providers that failed in the constructor, for the log.
 	[[nodiscard]] const std::vector<Error>& errors() const { return errors_; }

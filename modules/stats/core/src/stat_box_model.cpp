@@ -235,6 +235,15 @@ PressResult StatBoxModel::press(std::size_t button)
 	return PressResult{ .next = page(), .deltas = std::move(*deltas), .error = std::nullopt };
 }
 
+PressResult StatBoxModel::press(std::size_t button, const Page& shown)
+{
+	Page current = page();
+	if (current != shown) {
+		return PressResult{ .next = std::move(current), .deltas = {}, .error = Error{ "the page changed while the box showed it" } };
+	}
+	return press(button);
+}
+
 bool StatBoxModel::canAssign() const
 {
 	return service_.pendingPoints() > 0 && !service_.pointAssignmentClaimed();
