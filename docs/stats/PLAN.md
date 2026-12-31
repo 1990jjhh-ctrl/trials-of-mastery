@@ -32,6 +32,7 @@ These are the user's answers to the decisions in the first draft of this plan.
 | D7 | The stat box opens with key K and gamepad button Y by default (user decision, 2026-11-24). ST-24 asks for a key and a button in the INI but names neither |
 | D8 | U2, the skills-menu hint of ST-25 (Could), is dropped for v1 (user decision, 2026-11-27), since the HUD route of S2 does not work ([S2 result](#s2-result)) |
 | D9 | A hook whose site is not found, or that cannot be installed, is only logged: its feature is off for that session, with no message box. User decision of 2026-11-27 for G6 (the learning bonus), extended on 2026-11-28 to G7, G7a, G7b, G8, G9 and G10. Extended on 2026-11-29 to G3: an AvDelta that cannot be applied (an actor value the game does not know, an amount too large for the game, an actor not in the game) is only logged and skipped, with no message box, and the service keeps its contribution. Extended on 2026-11-30 to G5: what level-ups do in a session without its hook is in [PRD §8](PRD.md#8-constraints). Extended on 2026-12-25 to G4, which follows from the user's decision of that day to fix G4's failed installs the same way. The failed installs that the merged G4, G5 and G6 do not only log are fixed in [G6a](#g6a-failed-hook-installs-are-only-logged), before G7 (user decision, 2026-12-25). Also decided on 2026-12-25: a missing Address Library file is an exception, since SKSE then shows its own box and does not load the plugin, before any code of the module runs ([G6a.md, Not forced](../../modules/stats/tests/ingame/G6a.md#not-forced)), and a save made in that session loses its stats ([PRD §9](PRD.md#9-risks), saving without the plugin); a damaged file turns the whole module off for the session ([PRD §8](PRD.md#8-constraints)). Extended to G1 and G2 by our planning, not by a user decision: the user decided on 2026-12-25 that their unchecked lookups that can end the game are fixed in a task of their own ([G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged)); for G2's race-change sinks, [ST-3](PRD.md#71-stats) holds the user's decision. Decided on 2026-12-26 for the IDs that look up the player, other characters or actor values by name: [PRD §8](PRD.md#8-constraints). |
+| D10 | The stat box becomes a menu of our own instead of the game's message box, with the layouts of [ST-21](PRD.md#75-level-up) and [ST-24](PRD.md#76-display) (user decision, 2026-12-31). So are what Escape and B do, the message box as fallback, and pages instead of scrolling (same day). [U1](#u1-stat-box) goes in first, as the interim display (same decision); [S11](#s11-stat-menu-spike), C9e, U3 and U4 replace it. Known costs: our own drawing, input and fonts, every screen size, and tools that are not set up |
 
 ## Assumptions and open questions
 
@@ -73,7 +74,7 @@ These are the user's answers to the decisions in the first draft of this plan.
     - [S6b](#s6b-result): detection and the dialogue conditions ran on worker threads (428 to 440).
     - [S8](#s8-result): the natives were registered on thread 548 at VM init; called with `DispatchStaticCall` from `kPostLoadGame` on the main loop's thread (376), they ran on 436.
 16. **N and claims are session state (user decision, 2026-11-26):** as [§8](PRD.md#8-constraints) has it, a save stores `r` but neither N nor the claims of advancing (ST-6) and point assignment (ST-22). N comes from the INI each session, so a changed N applies to existing saves, and a claiming module (the mastery module) sets it again through the API. The claiming module also claims again each session. So C8 stores neither, and a revert keeps both, like crit shifts and XP modifiers.
-17. **Stat box display (from PRs #31 and #33, C3a, C3b, C9a, C9b, C9c):** ST-21 and ST-24 leave these details open. The ones marked *user decision* are the user's answers of 2026-11-26; the others are plan choices:
+17. **Stat box display (from PRs #31 and #33, C3a, C3b, C9a, C9b, C9c):** ST-21 and ST-24 leave these details open. The ones marked *user decision* are the user's answers of 2026-11-26; the others are plan choices. Assumption 21 changes the button order for the menu of D10:
     - *User decision:* "as in the stats file" means the order in which the stats files of the merge (default, patches, mod patches, in merge order, each in its text order) first name a stat, with each stat's group taken from the merged table. A group set only by an API-registered entry is not a stats-file group. The shipped default is reordered so its groups come out as [§7.8](PRD.md#78-configuration) lists them: Warrior, Mage, Thief, Other.
     - *User decision:* a registered stat that names a group no stats file names (neither a stats-file group nor its namespace group) is ordered with the namespace groups, by its registration, before Other.
     - Within a section the stats keep the registry order (core stats in PRD order, then the registered ones in registration order). A section is the group name on its own line, then its lines; sections are separated by an empty line. A group with no active stat has no section, also when its namespace has a section provider (*user decision*).
@@ -94,6 +95,15 @@ These are the user's answers to the decisions in the first draft of this plan.
 20. **The save's STAT record when this session cannot read it ([§8](PRD.md#8-constraints), user decisions of 2026-11-28 and 2026-11-29):** the plugin keeps the record unread in [kept_record.h](../../modules/stats/core/include/tom/stats/core/kept_record.h) and writes it back in [Serialization.cpp](../../modules/stats/plugin/src/Serialization.cpp).
     - A session without a stats service: done in G2 ([G2.md](../../modules/stats/tests/ingame/G2.md#runs), run 7). A module that K1 disables runs without a service too.
     - A record of a newer version than the plugin supports: done in PR #62 ([G2.md](../../modules/stats/tests/ingame/G2.md#runs), run 8).
+21. **Stat menu (D10):** what is not marked *user decision* is a plan choice, where the user's answers leave a detail open.
+    - *User decision (D10):* the actions of the overview come in the order "Level Up", "Next", "Back", then "Cancel" or "OK".
+    - *User decision (2026-12-31):* in a list, "Back" comes after the rows. This replaces the answer of 2026-11-26 (assumption 17). That "Next" stands right before it is ours.
+    - In the list, a stat without a short name uses its name without the namespace on its button, as [ST-24](PRD.md#76-display) has it. For a stat without a display name, ST-24 shows only the short name; so its row has the short name on the button and only the value next to it (`LUC` and `7`). That last step is ours.
+    - An overview of one page has no `Page 1 / 1` heading, and a heading does not count towards the lines per page.
+    - A group row is a button with the group's name and nothing next to it.
+    - With the pages, the group rows and the INI's lines per page stay too (our choice).
+    - *User decision (2026-12-31):* what stays the game's in the fallback message box, Escape and B included, is in [ST-24](PRD.md#76-display), even if that means mouse only without SkyUI. That U1's interim display does the same is ours (assumption 19).
+    - The compatibility warning (K1, assumption 18) stays a message box of the game: D10 is about the stat box only.
 
 ## Tasks
 
@@ -630,6 +640,55 @@ All Phase 2 tasks are checked by `unit` tests in `tom_stats_core_tests`. Expecte
 - **Verification:** `unit` tests check that `+inf` gives `--` rounded down and up, NaN and `-inf` still give `?`, and C9b's infinite-cost line reads `Strength (STR) 2010 (0 / -- XP)`; no `∞` (`\xE2\x88\x9E`) is left under `modules/stats` (`grep -rn $'\xE2\x88\x9E' modules/stats` finds nothing); `scripts/test.sh`, the format check and lint pass.
 - **Depends on:** C9a, C9b (both merged) and PR #41 merged, so the PRD says `--`. **Parallel** with every other task: no open task changes these files.
 
+#### C9e Stat box pages for the menu (C9 amendment)
+
+- **Goal:** the model says what the menu of D10 shows: which layout, the heading, the rows of the list, the order of the actions and what Escape presses.
+- **Covers:** ST-21 (rows of the list), ST-24 (two columns, page headings, Escape).
+- **Scope:** `modules/stats/core/include/tom/stats/core/stat_box_model.h`, `modules/stats/core/src/stat_box_model.cpp`, `modules/stats/tests/unit/stat_box_model_test.cpp`; in [StatBox.cpp](../../modules/stats/plugin/src/StatBox.cpp) only what `showPage()` hands to the message box; the steps of [U1.md](../../modules/stats/tests/ingame/U1.md#runs) that name buttons, their order or their index.
+- **Interfaces** (proposed):
+
+  ```cpp
+  enum class PageLayout
+  {
+      Columns,  // the actions on the left, the text on the right (ST-24)
+      List,     // one row per button (ST-21)
+  };
+
+  // A stat's row in the list, e.g. "CHA" and "Charisma: 12".
+  struct StatRow
+  {
+      std::string button;
+      std::string detail;
+
+      bool operator==(const StatRow&) const = default;
+  };
+
+  struct Button
+  {
+      std::string            text;  // as in U1, e.g. "Charisma (CHA) 12"
+      std::optional<StatRow> row;   // for a stat's button only
+
+      bool operator==(const Button&) const = default;
+  };
+
+  struct Page
+  {
+      PageLayout                 layout;
+      std::string                heading;  // e.g. "Page 2 / 3", or empty; see below
+      std::string                text;     // the sections, or "Free points: 3"
+      std::vector<Button>        buttons;
+      std::size_t                cancelButton;  // what Escape and B press (ST-24)
+
+      bool operator==(const Page&) const = default;  // press(button, shown) compares pages
+  };
+  ```
+
+  - `press()`, `PressResult`, `StatBoxLayout` and `StatBoxSections` keep their signatures. The order of the buttons follows assumption 21.
+  - `heading`: `Page 2 / 3` on an overview of several pages. In a list, the headings stay those of C9c: a group's stats have the group's name, `Warrior`, or `Warrior (1 / 2)` with pages; the list of all stats or of the groups has none, or `Level Up (1 / 2)` with pages.
+  - Until U4, the message box shows the heading as the first line of its text, and the new button order. Its labels stay `Button::text`, also when it is the fallback later.
+- **Verification:** `unit`: the tests of C9, C9b and C9c with the new order and headings; one overview page has no heading, and three have `Page 1 / 3` to `Page 3 / 3`; a group's stats on one page have the heading `Warrior`; each stat button has its row, also for a stat without a display name or short name (assumption 21), and actions and groups have none; the last point still leads to the first overview page; `cancelButton` is "Back" on every page of a list, and "Cancel" or "OK" on every page of the overview. `in-game`: runs 1 and 2 of [U1.md](../../modules/stats/tests/ingame/U1.md#runs) with the updated steps; their results go under a heading of their own, and those of U1 stay. In SkyUI's message box, which picks the button for Escape by itself, Escape never spends a point, on any kind of page. If it does with the new order, `showPage()` keeps the old order for the message box and maps the pressed index back.
+- **Depends on:** U1. **Parallel** with S11.
+
 #### C10 Incompatible-mod detection and warning (core part of ST-28)
 
 - **Goal:** the game-independent part of ST-28 as pure functions, so K1 only adapts the game's plugin lists, the message box and the file write: which entries are detected, which of them the warning names, its text, the list after "Don't show again", and the INI text with that list written in (assumption 18).
@@ -701,6 +760,30 @@ Each spike is a throwaway prototype in the plugin with a time box. Its result is
 | S8 | Papyrus build with the Creation Kit compiler under Wine (D5). This starts from the current error "Wine Mono is not installed": installing Wine Mono or .NET in the Wine prefix is a **user action** (done, [S8 result](#s8-result)). Then compile a stub script with a native function from a CMake custom command, with the Skyrim path as a cache variable, and bind it from the plugin. | A2 |
 | S9 | Sneak reveal (ST-13a, PR #55): how can a sneaking NPC within a range of the player get a visual cue without an ESP? Candidates: an effect shader on the NPC (a vanilla shader form, or one made at runtime), a HUD or compass marker. How does the plugin find sneaking NPCs near the player (the process lists, `Actor::IsSneaking`), how often, on which thread and at what cost; how is a line-of-sight test done, should OQ-12 ask for one; and how is the cue removed when the NPC stops sneaking, leaves the range or the cell unloads? The result lists the options with screenshots for the user, who picks the cue (OQ-12). | G11 |
 | S10 | END's small effects (ST-11, PR #55): fall damage mitigation, breath duration and resistance to poison. Fall damage reaches `DoDamage` from 37998+0xC7 with no attacker ([S4 result](#s4-result)): where is its amount computed, is 37998 the only path (player and NPCs), and can the damage be scaled at that call, before the difficulty multiplier? Does skyrim-acrobatics-ng, which is in the test install, change fall damage, and where? Breath: where does the game count the time under water before drowning (37348 deals the damage), which values set it, and can it be lengthened or shortened per actor? Resistance to poison is an actor-value effect on `PoisonResist` (ST-10): confirm that a permanent modifier on it lowers a poison's magnitude through `CheckResistance` ([S6a result](#s6a-result)) and how the game caps it, so that no hook is needed. | G7a, G7b, C5b |
+| S11 | How can the plugin show a menu of its own over the skills menu, with mouse, keyboard and gamepad (D10)? Its questions are in [S11](#s11-stat-menu-spike). | U3, U4 |
+
+#### S11 Stat menu spike
+
+- **Goal:** a small trial menu in the game that shows both layouts of D10 with fixed texts, and a recommendation of how to build the real one. Time box: ours to set when it starts; if no way works within it, U1's message box stays and the question goes back to the user.
+- **Known so far** (read in the headers of the pinned CommonLibSSE-NG, nothing tried): a plugin can register a menu under a name of its own (`RE::UI::Register`), `RE::IMenu` has flags for pausing, the cursor and modality, and `RE::BSScaleformManager` loads a movie file (`LoadMovie`) and tells whether one exists (`FileExists`).
+- **Questions:**
+  1. **How to build it.** Compare at least these, by working result, effort and what a player must install:
+     - our own `.swf` loaded by a menu of the plugin. Which free toolchain builds a file that the game's Scaleform plays, on Linux and in CI? If none runs in CI, can the built file be committed next to its source? Candidates, from general knowledge and not checked: the JPEXS decompiler's compiler, or swfmill with MTASC;
+     - drawing from the plugin without a `.swf`, for example with Dear ImGui (not checked: how it gets the game's rendering, input and fonts);
+     - a menu framework from another mod. This makes that mod a requirement for the player, which only the user can decide.
+  2. **Licences and runtime dependencies** of each, including anything copied into the package, against the repository's [licence](../../LICENSE).
+  3. **Input:** mouse, arrow keys and Return, and the gamepad reach the menu, with the focus visible; the skills menu behind it reacts to none of them. Which events Escape and B send, so that ST-24 can be built.
+  4. **Over the skills menu:** the menu opens on top, the game stays paused, and closing it leaves the skills menu usable. The game's Journal event must not open the journal over it, as it does with U1's box ([U1.md, Observed](../../modules/stats/tests/ingame/U1.md#observed)). What happens when another mod's message box opens at the same time? What happens when the skills menu closes behind the open menu, and when the menu opens as the skills menu closes, over the running game, as after interrupted level-ups (`SkillsMenuClose` in [LevelUps.cpp](../../modules/stats/plugin/src/LevelUps.cpp)): does the game pause then?
+  5. **Text:** the game's fonts, with SkyUI and with the vanilla files; long names; how many rows and lines fit at a readable size (for `StatBoxLayout`).
+  6. **Resolutions:** 1280×720 and at least one larger and one ultrawide format, as far as the bridge can set them; the others are the user's manual check.
+  7. **With and without SkyUI,** the latter through the overlaid vanilla files ([U1.md, Setup](../../modules/stats/tests/ingame/U1.md#setup)).
+  8. **Custom Skills Framework:** the menu opens over CSF's skill menus too, or is kept out of them, and neither changes the other's files.
+  9. **Threads:** on which threads the menu's functions and the player's input run, for G1's thread rule (assumption 15).
+  10. **Failure:** how the plugin notices that the menu cannot load, so that the message box can take over (ST-24).
+- **Scope:** a throwaway prototype on its own branch, not merged. No stats are read or changed.
+- **Verification:** `in-game` plus `log`, run from the main session. The result goes into this plan as "S11 result", like the other spikes: the recommended way, its files and dependencies, the measured limits, what was not covered, and screenshots of both layouts for the user, who approves the way and the look before U3 starts. It also names what the PRDs must then say about shipped files ([overview §2](../PRD.md#2-modules), [§8](PRD.md#8-constraints)), since a `.swf` is neither DLL, INI nor JSON.
+- **Manual check,** by the user: a real gamepad, since the bridge sends no gamepad input.
+- **Depends on:** U1 merged. **Parallel** with every other open task.
 
 #### S1 result
 
@@ -1491,6 +1574,48 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 - **Why:** the only route S2 tried, a HUD message sent when the skills menu opens, is not visible over the skills menu, nor after it closes ([S2 result](#s2-result)). Other routes were not tried.
 - **Original scope, kept for a later version:** show the key hint in the skills menu, only if this works without changing that menu (ST-25); `in-game`: the hint is visible, and the skills menu is unchanged with SkyUI and with CSF. It would depend on U1.
 
+#### U3 Stat menu
+
+- **Goal:** the plugin can show a `Page` (C9e) in a menu of its own, built the way S11 recommends and the user approved.
+- **Covers:** ST-21 and ST-24 (layouts, input), D10.
+- **Scope:** new files in `modules/stats/plugin/src/` (`StatMenu.h`, `StatMenu.cpp`), the menu's own files and their build as S11 names them, a test command in the test build. `StatBox.cpp` stays as it is.
+- **Interfaces** (proposed, the shape of [MessageBox.h](../../modules/stats/plugin/src/MessageBox.h), so that U4 can swap one for the other; S11 may change them):
+
+  ```cpp
+  // As MessageBoxAnswer: gets the index of the pressed button.
+  using MenuAnswer = std::function<void(std::size_t button)>;
+
+  [[nodiscard]] std::expected<void, std::string> checkStatMenu(const AddressLookup& ids);
+  [[nodiscard]] bool showStatMenu(const Page& page, MenuAnswer answer);
+  [[nodiscard]] bool statMenuOpen();
+  ```
+
+  - The answer may show the next page, which takes the place of the last one without the menu closing in between.
+  - Escape and B press `Page::cancelButton`. A `Button` with a `row` shows it in place of its `text`.
+  - The menu knows pages and buttons only, no stats, so that another menu can be built from it. Whether the class menu ([PR-8](../professions/PRD.md#7-requirements)) uses it is decided in the professions module: modules meet only through the public API ([overview §2](../PRD.md#2-modules)), and this task adds nothing to it.
+- **Verification:** `in-game` plus `log`, steps in `modules/stats/tests/ingame/U3.md`, with pages from the test command:
+  - both layouts, with the shortest and the longest texts, and a list with the most rows (screenshots);
+  - every button by mouse and by keyboard, Escape on each layout; the skills menu behind does not react, and is usable afterwards;
+  - the Journal key opens nothing over the menu;
+  - with SkyUI, and with the vanilla files overlaid; over a CSF skill menu, as S11 found;
+  - a menu that cannot load is logged, with no crash (forced in the test build).
+  - Manual checks by the user: a real gamepad, B included; the game with SkyUI switched off; other resolutions than the bridge can set.
+- **Depends on:** S11 and the user's approval of its result, C9e.
+
+#### U4 The stat box in the stat menu
+
+- **Goal:** the stat box opens as the menu of U3 instead of the message box.
+- **Covers:** ST-19, ST-21, ST-22, ST-24, D10.
+- **Scope:** `StatBox.cpp` and `StatBox.h`, the test hooks they use, and the INI comment on the lines per page; in [LevelUps.cpp](../../modules/stats/plugin/src/LevelUps.cpp) only the order of the installs (below). The core's `StatBoxModel`, `StatBoxSections`, number format, `opensStatBox()` and `LevelUpBatch` are used as they are.
+- **Interfaces:**
+  - `showPage()` calls `showStatMenu()`. The way from a press to the service and the `AvDelta`s, the answer to a page that has changed, and the opening by key and after level-ups stay U1's.
+  - What asks `messageBoxWaiting()` today, the key and the check for a box that is open already, also asks `statMenuOpen()`. Both are game calls and are read before `withService()`, not inside it, which [Service.h](../../modules/stats/plugin/src/Service.h) forbids. `buildBox()` in U1's StatBox.cpp calls `messageBoxWaiting()` inside it (from the review of #86; left for this task, no failure known).
+  - The display is chosen when the box opens, and `StatBoxLayout` gets its limits: those S11 measured for the menu, U1's for the message box.
+  - If the menu cannot load, that is logged and the message box opens instead (ST-24), with U1's labels. If the failure shows only after the model was built with the menu's limits, the message box gets a new model with U1's limits (at most 10 buttons). Only if neither can be used is the box off, with the points pending (D9).
+  - `installLevelUpHandling()` registers the skills menu's close sink before the level-up hook, as [G6a's follow-up](#g6a-failed-hook-installs-are-only-logged) asks, unless another task has changed it by then.
+- **Verification:** `in-game` plus `log`, steps in `modules/stats/tests/ingame/U4.md`: the flows of [U1.md](../../modules/stats/tests/ingame/U1.md#runs), runs 1 to 6, in the menu, among them a level-up behind the open menu, level-ups interrupted by closing the skills menu, a claim, paged lists, save and load, and the release DLL; Escape on every kind of page, with the points and the skills menu as ST-24 says; with a menu that cannot load (forced in the test build), the message box opens and a point can be spent. Manual checks as in U3.
+- **Depends on:** U3, C9e.
+
 ### Phase 6: API
 
 #### A1 C++ API
@@ -1597,6 +1722,10 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 ### Order and parallelism
 
 - Sequential path: T1.1, then C4 and C1 and C2, then C3, C5, C5a, C6, C7, C8, C7a, G1, G2, G3, G5, U1, A1, A2, A3, K1, V1. U2 is dropped for v1 (D8) and is not in the order.
+- The stat menu (D10): S11 and C9e after U1, in parallel; then U3, once the user has approved S11's result; then U4. Only V1 waits for them, since it tests the release. For the tasks next to them:
+  - A1 and A2 fill `StatBoxSections`, which stays as it is, so they need neither the menu nor a change for it. A1, C9e and U4 all change `StatBox.cpp`: whichever of them merges later is rebased.
+  - K1 keeps the message box and `MessageBox.h` (assumption 21).
+  - G9, G10 and G11 share only the places listed below with U3 and U4 (the install list and the test hooks).
 - Parallel tracks:
   - T1.2 and the spikes run alongside Phase 2. S1 to S6b, S8 and S10 are done; S9 (PR #55) runs at any time.
   - The tasks of PR #55: C5b runs after C7a and C8 (shared service files); S10, C5b, G7a and G7b are done; of the open tasks, only V1 depends on G7a and G7b. G11 follows S9, C5b and G1, in parallel with the other G tasks. R1 follows A2.
@@ -1632,6 +1761,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 - **S1 fails:** if the LevelUp menu cannot be suppressed cleanly, ST-19 and success criterion 1 need the revert fallback, or a PRD change. This is the highest-risk spike, so run it first. Resolved: suppression works with Experience ([S1 result](#s1-result)). What is left: 1.6.x, level-up menu mods and the game without Experience are untested (the hook has no 1.7.x-only offset). `setlevel`-style level changes are settled by ST-18: they are not level-ups, and G5 counts only the hook path.
 - **Level-up batch (G5, U1):** G5 reads whether another level-up is pending from `PlayerSkills::CanLevelUp()` right after `AdvanceLevel` ([LevelUpHook.cpp](../../modules/stats/plugin/src/LevelUpHook.cpp)). If that returns true but the skills menu runs no further level-up, [LevelUpBatch](../../modules/stats/core/include/tom/stats/core/level_up_batch.h) stays incomplete: no stat box opens for its level-ups. When the skills menu closes, G5 drops the batch and logs a warning; the points are already granted and stay pending. U1 handles this or rules it out.
 - **Stat box text (S2, U1):** paging (C9c) counts the model's lines, not the lines the box draws, and a line longer than about 40 characters wraps. S2 showed that the box never cuts off or scrolls but shrinks its font, readable up to about 30 lines, so 15 lines per page leave room for wrapped lines; a page of many long provider lines can still become small. With vertical buttons, 10 fit with 16 lines of text; the ∞ glyph is missing, so C9d shows `--` ([S2 result](#s2-result)). Left open: the game without SkyUI, other resolutions and the gamepad's Y, which the user checks by hand in U1. If those differ, the ways out (a lower default, fewer buttons, short names only) are for the user to decide, since they change what ST-24 shows.
+- **Stat menu (D10, S11, U3, U4):** nothing about a menu of our own has been tried in this project. If S11 finds no free way to build one that works with mouse, keyboard and gamepad, or only one that needs another mod, D10 goes back to the user, and U1's message box stays until then. A new menu file is also one more thing that a game update, a font mod or an interface mod can break; the message box then takes over (ST-24), if the plugin notices the failure (S11).
 - **Warning write-back (C10, K1):** the plugin writes its own INI while the game runs. Under a mod manager's virtual file system (Mod Organizer 2) the write can land in another folder than the user's copy (the overwrite folder), or fail; a user editing the INI at the same time can lose an edit or the dismissal. K1 checks the write under the test install's setup and logs the path written; a failure only brings the warning back at the next load (assumption 18). If a message box does not show over the main menu, the warning moves to the first game start or load, as ST-28 allows (K1).
 - **Escape in a message box (U1, K1):** if Escape or the gamepad's cancel button closes a box without calling the callback, or closes the skills menu behind it, the box flow of ST-21 and the warning may need `isCancellable` or `cancelButtonIndex` set; which behaviour is wanted is the user's decision (assumption 19).
 - **Damage split (S4, G7):** the split sits at one call inside `DoDamage`, which nothing in the test install patches ([S4 result](#s4-result)). A combat overhaul that replaces `DoDamage` or that call makes the scan fail and turns the redirection off; one that only redirects `ProcessHit`'s call still reaches it. No overhaul was tested. G7 saw a lethal split hit, a hit split to no Health damage and creature poison in game; a weapon poison and a poison trap are still [manual checks](../../modules/stats/tests/ingame/G7.md#manual-checks).
