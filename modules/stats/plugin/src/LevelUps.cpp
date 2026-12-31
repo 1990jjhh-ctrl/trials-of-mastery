@@ -4,6 +4,7 @@
 #include "LevelUpHook.h"
 #include "Serialization.h"
 #include "Service.h"
+#include "StatBox.h"
 #include "TestHooks.h"
 
 #include "tom/stats/core/level_up_batch.h"
@@ -60,26 +61,17 @@ std::string advanceText(const LevelUpGranted& granted)
 	return std::format("no advance (not a multiple of N {})", granted.n);
 }
 
-// Where U1 opens the stat box: at the moment the vanilla LevelUp menu would
-// open, after the last of consecutive level-ups (ST-19). The perk point of
-// the last level-up follows right after this, in the skills menu's own code.
-void requestStatBox(const std::vector<std::int32_t>& levels, std::optional<std::int32_t> pending)
-{
-	const auto thread = REX::W32::GetCurrentThreadId();
-	if (!pending) {
-		SKSE::log::warn("Stat box after {} level-up(s) ({}) on thread {}: not opened, there is no stats service",
-			levels.size(), levelsText(levels), thread);
-		return;
-	}
-	SKSE::log::info(
-		"Stat box: would open now, after {} level-up(s) ({}), with {} free points pending, on thread {} "
-		"(U1 opens it here)",
-		levels.size(), levelsText(levels), *pending, thread);
-}
-
 // A batch the skills menu left open: the last level-up said another one was
-// pending, but the menu closed before running it. It is dropped, so the next
-// opening starts a new batch; the points are granted and stay pending.
+// pending, but the menu closed before running it. As long as it stays open, the
+// menu runs that level-up at its next update: apart from the XP, what it checks
+// first (52510 + 0xF7F to 0xFEB on 1.7.104: which perk trees it shows, whether
+// it has finished opening, the sleep that Survival Mode asks for and that no
+// LevelUp menu is opening) stays as it was at the last level-up until it
+// closes. So this takes a player who closes the menu between two level-ups, or
+// a plugin that takes XP away there.
+// The stat box then opens as the menu closes, for the level-ups so far. A
+// level-up that is still due runs, and opens the box again, the next time the
+// skills menu opens.
 class SkillsMenuClose final : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
 {
 public:
@@ -95,10 +87,11 @@ public:
 			dropped = g_batch.drop();
 		}
 		if (!dropped.empty()) {
-			SKSE::log::warn(
+			SKSE::log::info(
 				"The skills menu closed on thread {} with {} level-up(s) ({}) waiting for one that did not come; "
-				"no stat box for them",
+				"the stat box opens for them now",
 				REX::W32::GetCurrentThreadId(), dropped.size(), levelsText(dropped));
+			openStatBox("level-up");
 		}
 		return RE::BSEventNotifyControl::kContinue;
 	}
@@ -172,12 +165,19 @@ void handlePlayerLevelUp(std::int32_t level, bool anotherPending)
 	std::optional<std::vector<std::int32_t>> complete;
 	{
 		const std::scoped_lock lock(g_batchMutex);
-		complete = g_batch.add(level, anotherPending);
+		complete = g_batch.add(level, anotherPending || testHoldsLevelUps());
 	}
 	if (!complete) {
 		SKSE::log::info("Level-up to level {}: another level-up is pending, the stat box waits for the last", level);
 		return;
 	}
-	requestStatBox(*complete, granted ? std::optional{ granted->pending } : std::nullopt);
+	if (!granted) {
+		return;
+	}
+	// The moment the vanilla LevelUp menu would open, after the last of
+	// consecutive level-ups (ST-19). The perk point of the last level-up
+	// follows right after this, in the skills menu's own code.
+	SKSE::log::info("Stat box: due after {} level-up(s) ({})", complete->size(), levelsText(*complete));
+	openStatBox("level-up");
 }
 }

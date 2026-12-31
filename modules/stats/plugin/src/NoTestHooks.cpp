@@ -46,6 +46,19 @@ void testLogBreath(const RE::Actor& /*actor*/, const BreathUpdate& /*update*/) {
 
 void testLogFall(RE::Actor& /*actor*/, const MitigatedFall& /*fall*/) {}
 
+void testLogBox(const MessageBox& /*box*/, const RE::MessageBoxData& /*data*/) {}
+
+void testLogBoxAnswer(std::string_view /*name*/, std::size_t /*button*/) {}
+
+void testLogBoxUnanswered(std::string_view /*name*/) {}
+
+void testLogKey(const RE::ButtonEvent& /*button*/, std::uint32_t /*keyCode*/, const KeyContext& /*context*/) {}
+
+std::size_t testMaxButtons(std::size_t asked)
+{
+	return asked;
+}
+
 void testHookCritRoll(const AddressLookup& /*ids*/) {}
 
 std::size_t testTrampolineSize()
@@ -81,6 +94,11 @@ bool testHidesSite(std::uint64_t /*function*/)
 }
 
 bool testHidesSkillIds()
+{
+	return false;
+}
+
+bool testHoldsLevelUps()
 {
 	return false;
 }

@@ -18,13 +18,18 @@ namespace RE
 {
 class ActiveEffect;
 class Actor;
+class ButtonEvent;
 class HitData;
+class MessageBoxData;
 class TESObjectREFR;
 class TESObjectWEAP;
 }
 
 namespace tom::stats
 {
+struct KeyContext;
+struct MessageBox;
+
 // Hooks for the in-game checks (modules/stats/tests/ingame/). Only a test build
 // has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in every other
 // build they do nothing (NoTestHooks.cpp).
@@ -84,6 +89,21 @@ void testLogBreath(const RE::Actor& actor, const BreathUpdate& update);
 // it, after the difficulty multiplier.
 void testLogFall(RE::Actor& actor, const MitigatedFall& fall);
 
+// Log what a message box (MessageBox.h) shows before it is queued, the button
+// that answers it, and that it went away without an answer. The test build also
+// logs when the game's message box menu opens and closes.
+void testLogBox(const MessageBox& box, const RE::MessageBoxData& data);
+void testLogBoxAnswer(std::string_view name, std::size_t button);
+void testLogBoxUnanswered(std::string_view name);
+
+// Logs a key or gamepad button that goes down, with its SKSE key code: every one
+// in the skills menu or while a message box waits.
+void testLogKey(const RE::ButtonEvent& button, std::uint32_t keyCode, const KeyContext& context);
+
+// The most buttons of a stat box page: `asked`, or what the test command
+// "buttons" set.
+[[nodiscard]] std::size_t testMaxButtons(std::size_t asked);
+
 // Hooks the game's crit roll, only to log it. It takes the trampoline memory
 // that testTrampolineSize() asks for on top of the plugin's.
 void                      testHookCritRoll(const AddressLookup& ids);
@@ -102,7 +122,12 @@ void                      testHookCritRoll(const AddressLookup& ids);
 // <0 to 5>" sets the difficulty the menu sets. One is
 // for the crits: "critshift <name> <amount>" sets a crit shift under the test's
 // key and the name, which returns the amount, also nan, inf or -inf, at every
-// attack; 0 removes it. The skyrim-mcp bridge can neither call
+// attack; 0 removes it. Five are for the stat box: "register <stat> <0 or 1>"
+// registers a stat that the stats table has, with free points for 1; "claim
+// <owner> 1" claims point assignment until the game ends; "points player <n>"
+// sets the free points pending; "active <stat> <n>" sets the player's active
+// points of the stat; and "buttons box <n>" sets the most buttons of a page, 0
+// for the plugin's own. The skyrim-mcp bridge can neither call
 // CSF's interface nor open the console, but it can close a menu. Call once,
 // at kDataLoaded.
 void testRegisterCsfCommands();
@@ -125,6 +150,8 @@ void testRegisterCsfCommands();
 //   is not the game's. With 39351, the bytes before the breath call are not
 //   found, though the call is.
 // - "skill-id": CSF skills' IDs cannot be read.
+// - "level-ups": no level-up is the last of its batch (LevelUps.cpp), as when
+//   the skills menu closes between two of them.
 
 // The Address Library file to check in place of `real`.
 [[nodiscard]] std::filesystem::path testAddressLibrary(const std::filesystem::path& real);
@@ -148,4 +175,6 @@ struct TrampolineMemory
 [[nodiscard]] bool testHidesSite(std::uint64_t function);
 
 [[nodiscard]] bool testHidesSkillIds();
+
+[[nodiscard]] bool testHoldsLevelUps();
 }

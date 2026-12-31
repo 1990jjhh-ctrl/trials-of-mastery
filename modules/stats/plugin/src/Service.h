@@ -32,7 +32,10 @@ namespace tom::stats
 //   rejects a callable that returns a reference or a pointer; no trait can
 //   catch the rest, so these are forbidden too: views (string_view, span),
 //   iterators, reference_wrappers, and pointers or references into the
-//   service written into captured variables.
+//   service written into captured variables. The one exception is the
+//   StatBoxModel of StatBox.cpp, which refers to the service and lives while
+//   the box is open: the service is never replaced or destroyed, and the model
+//   is used only inside a later withService().
 // - Nothing that holds the lock waits for another thread, for example for a
 //   task queued with AddTask, a future, or another mutex: the thread that
 //   holds what it waits for may be waiting for the stats lock. This holds for

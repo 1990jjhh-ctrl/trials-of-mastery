@@ -27,7 +27,7 @@ void installLevelUpHandling(const AddressLookup& ids);
 // hook alone, after the game finished it. `anotherPending` says whether the
 // XP still covers the next level, which the skills menu then runs at its next
 // update. Grants the points through StatsService::onPlayerLevelUp() and,
-// after the last of consecutive level-ups, asks for the stat box. Runs on the
-// thread of the skills menu and logs it.
+// after the last of consecutive level-ups, opens the stat box (StatBox.h).
+// Runs on the thread of the skills menu and logs it.
 void handlePlayerLevelUp(std::int32_t level, bool anotherPending);
 }

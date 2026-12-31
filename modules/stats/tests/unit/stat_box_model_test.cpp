@@ -926,3 +926,39 @@ TEST_CASE("fewer than 4 buttons count as 4", "[stat_box][pages]")
 	CHECK(groups == nextPage(four.press(1)));
 	CHECK(nextPage(three.press(3)) == nextPage(four.press(3)));
 }
+
+TEST_CASE("a button counts only on the page the box showed", "[stat_box]")
+{
+	Fixture      fixture;
+	StatBoxModel box = fixture.box();
+	const Page   shown = box.page();
+
+	SECTION("on an unchanged page it is pressed")
+	{
+		CHECK(closes(box.press(0, shown)));
+	}
+
+	SECTION("after a level-up behind the open box, OK leads to the page with the new points")
+	{
+		fixture.stats.onPlayerLevelUp(2);
+
+		const PressResult result = box.press(0, shown);
+		CHECK(result.error);
+		const Page page = nextPage(result);
+		CHECK(page == Page{ kDefaultStatsText, { { "Level Up" }, { "Cancel" } } });
+		CHECK(nextPage(box.press(0, page)).text == "Free points: 3");
+	}
+
+	SECTION("a stat button of a page with other values assigns nothing")
+	{
+		fixture.stats.onPlayerLevelUp(2);
+		const Page levelUp = nextPage(box.press(0));
+		REQUIRE(fixture.stats.addXp(kPlayer, kStr, 100.0));
+
+		const PressResult result = box.press(1, levelUp);
+		CHECK(result.error);
+		CHECK(result.deltas.empty());
+		CHECK(nextPage(result).buttons.at(1) == Button{ "Strength (STR) 11" });
+		CHECK(fixture.stats.pendingPoints() == 3);
+	}
+}
