@@ -1359,6 +1359,7 @@ Follow-up, unassigned, our note: the test build logged once per load `Actor FF00
 - **Status:** merged (#82, e83e583; head 3f74ec3), 2026-12-27, as planned. The shipped curve is still the placeholder (OQ-11).
   - In game: all three runs passed on e938162; the head differs from it only in G7b.md ([G7b.md, Observed](../../modules/stats/tests/ingame/G7b.md#observed)). Still open for the user: the [manual check](../../modules/stats/tests/ingame/G7b.md#manual-checks), swimming until drowning starts with a low and a high END. Not forced: [G7b.md, Not forced](../../modules/stats/tests/ingame/G7b.md#not-forced). 1.6.x is untested.
   - Why drowning also starts on time above factor 1 is read, not seen by itself: the end of [G7b.md, Observed](../../modules/stats/tests/ingame/G7b.md#observed).
+- **Follow-up** (found in the review of #84; our suggestion, not decided by the user; unassigned): `hookBreath()` ([BreathDuration.cpp](../../modules/stats/plugin/src/BreathDuration.cpp)) checks that 37348 calls 39351 exactly once, but not that the actor is in r14 there, although the stub passes r14 on and `setBreath()` reads the actor through it. A build that keeps the actor in another register would pass the scan, and the hook would read a wrong address, which can end the game. Checking the bytes that load or use r14 near the call, as G7a checks those before its call, would turn the effect off instead. On 1.7.104 the register is right.
 
 #### G8 DEX crit chance
 
