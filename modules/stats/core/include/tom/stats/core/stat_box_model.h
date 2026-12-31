@@ -23,9 +23,22 @@
 namespace tom::stats
 {
 
+// A stat's row in a list of the stat menu (ST-21): its short name on the
+// button and its full name and value next to it, e.g. "CHA" and
+// "Charisma: 12". A stat without a display name has only the value there
+// (Stats plan, assumption 21).
+struct StatRow
+{
+	std::string button;
+	std::string detail;
+
+	bool operator==(const StatRow&) const = default;
+};
+
 struct Button
 {
-	std::string text;
+	std::string            text;                // in the message box, e.g. "Charisma (CHA) 12"
+	std::optional<StatRow> row = std::nullopt;  // for a stat's button only
 
 	bool operator==(const Button&) const = default;
 };
@@ -181,11 +194,12 @@ private:
 		Page                page;
 		std::vector<Action> actions;
 
-		void add(std::string_view text, Action action)
+		void add(Button button, Action action)
 		{
-			page.buttons.push_back(Button{ std::string(text) });
+			page.buttons.push_back(std::move(button));
 			actions.push_back(std::move(action));
 		}
+		void add(std::string_view text, Action action) { add(Button{ .text = std::string(text) }, std::move(action)); }
 	};
 
 	// The screen to show: the first page once no point is left to assign.
@@ -214,11 +228,15 @@ private:
 	// stats.
 	[[nodiscard]] std::vector<std::string> sectionLines(const std::string& group, const std::vector<StatId>& stats) const;
 
+	// The short name, or the name without the namespace (ST-24).
+	[[nodiscard]] std::string shortName(const StatId& stat) const;
+	// The display name, if the stats table has one.
+	[[nodiscard]] std::optional<std::string> displayName(const StatId& stat) const;
 	// "<display name> (<short name>)", or the short name alone (ST-24).
 	[[nodiscard]] std::string label(const StatId& stat) const;
-	// The label and the effective value, or the label alone when the player
-	// has no value to read.
-	[[nodiscard]] std::string statButton(const StatId& stat) const;
+	// The label and the effective value, and the same as a row; without the
+	// value when the player has none to read.
+	[[nodiscard]] Button statButton(const StatId& stat) const;
 
 	[[nodiscard]] std::string groupOf(const StatId& stat) const;
 	// The groups of the stats, each once, in the order of ST-21.

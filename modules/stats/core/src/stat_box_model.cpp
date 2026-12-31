@@ -323,8 +323,8 @@ StatBoxModel::View StatBoxModel::statItems(std::vector<StatId> stats) const
 {
 	View result;
 	for (StatId& stat : stats) {
-		const std::string text = statButton(stat);
-		result.add(text, Assign{ std::move(stat) });
+		Button button = statButton(stat);
+		result.add(std::move(button), Assign{ std::move(stat) });
 	}
 	return result;
 }
@@ -392,28 +392,35 @@ std::vector<std::string> StatBoxModel::sectionLines(const std::string& group, co
 	return lines;
 }
 
-std::string StatBoxModel::label(const StatId& stat) const
+std::string StatBoxModel::shortName(const StatId& stat) const
 {
 	std::string fallback(withoutNamespace(stat.name));
 	const auto  it = tables_.stats.find(stat);
-	if (it == tables_.stats.end()) {
-		return fallback;
-	}
-	const StatEntry& entry = it->second;
-	std::string      shortName = entry.shortName.value_or(std::move(fallback));
-	if (!entry.displayName) {
-		return shortName;
-	}
-	return std::format("{} ({})", *entry.displayName, shortName);
+	return it != tables_.stats.end() ? it->second.shortName.value_or(std::move(fallback)) : fallback;
 }
 
-std::string StatBoxModel::statButton(const StatId& stat) const
+std::optional<std::string> StatBoxModel::displayName(const StatId& stat) const
 {
+	const auto it = tables_.stats.find(stat);
+	return it != tables_.stats.end() ? it->second.displayName : std::nullopt;
+}
+
+std::string StatBoxModel::label(const StatId& stat) const
+{
+	const auto name = displayName(stat);
+	return name ? std::format("{} ({})", *name, shortName(stat)) : shortName(stat);
+}
+
+Button StatBoxModel::statButton(const StatId& stat) const
+{
+	const auto name = displayName(stat);
 	const auto reading = service_.read(service_.player(), stat);
 	if (!reading) {
-		return label(stat);
+		return Button{ .text = label(stat), .row = StatRow{ .button = shortName(stat), .detail = name.value_or("") } };
 	}
-	return std::format("{} {}", label(stat), valueText(reading->effective));
+	const std::string value = valueText(reading->effective);
+	return Button{ .text = std::format("{} {}", label(stat), value),
+		.row = StatRow{ .button = shortName(stat), .detail = name ? std::format("{}: {}", *name, value) : value } };
 }
 
 std::string StatBoxModel::groupOf(const StatId& stat) const
