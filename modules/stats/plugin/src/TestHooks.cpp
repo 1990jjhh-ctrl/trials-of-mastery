@@ -873,6 +873,14 @@ void testLogBreath(const RE::Actor& actor, const BreathUpdate& update)
 	}
 }
 
+void testLogFall(RE::Actor& actor, const MitigatedFall& fall)
+{
+	const auto mitigation = fall.mitigation ? std::format("mitigation {}, x{}", *fall.mitigation, fall.factor) : "no stats";
+	SKSE::log::info("Test fall: {}, on thread {}: {} from the formula, {} after the perks, {} -> {} damage; Health {}",
+		formText(&actor), REX::W32::GetCurrentThreadId(), fall.formula, fall.perks, mitigation, fall.damage,
+		actor.AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth));
+}
+
 void testHookCritRoll(const AddressLookup& ids)
 {
 	const auto function = ids.find(kHitCrit);

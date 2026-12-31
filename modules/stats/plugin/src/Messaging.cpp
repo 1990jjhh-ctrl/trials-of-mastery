@@ -6,6 +6,7 @@
 #include "CritChance.h"
 #include "CsfSkills.h"
 #include "DamageRedirection.h"
+#include "FallDamage.h"
 #include "GameConfig.h"
 #include "HookSites.h"
 #include "LevelUpHook.h"
@@ -78,6 +79,7 @@ void onDataLoaded()
 	install("Physical crits", installPhysicalCrits, ids);
 	install("Spell crits", installSpellCrits, ids);
 	install("Breath duration", installBreathDuration, ids);
+	install("Fall damage", installFallDamage, ids);
 	testRegisterCsfCommands();
 }
 

@@ -40,6 +40,7 @@ using tom::stats::CurveInput;
 using tom::stats::damageRedirectionShare;
 using tom::stats::Effect;
 using tom::stats::evaluate;
+using tom::stats::fallDamageFactor;
 using tom::stats::fallDamageMitigation;
 using tom::stats::initStat;
 using tom::stats::kMinBreathFactor;
@@ -465,6 +466,27 @@ TEST_CASE("the time until drowning follows the breath factor", "[effects][breath
 	const auto factor = GENERATE(1.0, 1.1, 2.0, 0.5, kMinBreathFactor);
 	CAPTURE(factor);
 	CHECK_THAT(secondsUntilDrowning(factor), WithinAbs(20.0 * factor, 0.05));
+}
+
+TEST_CASE("the fall damage factor takes the mitigation off, down to no damage", "[effects][fall]")
+{
+	CHECK(fallDamageFactor(0.0) == 1.0);
+	CHECK(fallDamageFactor(0.25) == 0.75);
+	CHECK(fallDamageFactor(1.0) == 0.0);
+	CHECK(fallDamageFactor(1.5) == 0.0);
+}
+
+TEST_CASE("a negative mitigation raises the fall damage", "[effects][fall]")
+{
+	CHECK(fallDamageFactor(-0.25) == 1.25);
+	CHECK(fallDamageFactor(-2.0) == 3.0);
+}
+
+TEST_CASE("a mitigation that is not finite leaves the fall damage as it is", "[effects][fall]")
+{
+	CHECK(fallDamageFactor(std::numeric_limits<double>::quiet_NaN()) == 1.0);
+	CHECK(fallDamageFactor(std::numeric_limits<double>::infinity()) == 1.0);
+	CHECK(fallDamageFactor(-std::numeric_limits<double>::infinity()) == 1.0);
 }
 
 TEST_CASE("a learning curve above the cap still yields at most +200 %", "[effects][learning]")

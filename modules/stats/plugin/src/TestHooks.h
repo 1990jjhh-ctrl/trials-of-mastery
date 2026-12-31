@@ -3,6 +3,7 @@
 #include "BreathDuration.h"
 #include "CritChance.h"
 #include "DamageRedirection.h"
+#include "FallDamage.h"
 #include "SkillXp.h"
 
 #include "tom/stats/core/skill_xp.h"
@@ -24,9 +25,9 @@ class TESObjectWEAP;
 
 namespace tom::stats
 {
-// Hooks for the in-game checks (modules/stats/tests/ingame/G2.md to G8.md). Only a
-// test build has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in
-// every other build they do nothing (NoTestHooks.cpp).
+// Hooks for the in-game checks (modules/stats/tests/ingame/). Only a test build
+// has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in every other
+// build they do nothing (NoTestHooks.cpp).
 
 // Logs that this is a test build and which failures it forces (below). Call
 // once, at plugin load.
@@ -78,6 +79,11 @@ void testLogSpellCrit(const RE::ActiveEffect& effect, const RE::Actor& caster, c
 // update of every actor.
 void testLogBreath(const RE::Actor& actor, const BreathUpdate& update);
 
+// Logs what the fall damage hook (FallDamage.h) did with one fall, with the
+// Health the actor has before it. testLogDamage() logs the damage that comes of
+// it, after the difficulty multiplier.
+void testLogFall(RE::Actor& actor, const MitigatedFall& fall);
+
 // Hooks the game's crit roll, only to log it. It takes the trampoline memory
 // that testTrampolineSize() asks for on top of the plugin's.
 void                      testHookCritRoll(const AddressLookup& ids);
@@ -114,9 +120,9 @@ void testRegisterCsfCommands();
 // - "write <ID> <hex offset>", "write csf <hex RVA>": the call there cannot be
 //   written.
 //   For "write <ID> 0" with the ID of a virtual table, its first function.
-// - "site <ID>": the damage, crit or breath call to hook in the function with that
-//   ID is not found, or the function in the virtual table with that ID is not the
-//   game's.
+// - "site <ID>": the damage, crit, breath or fall call to hook in the function
+//   with that ID is not found, or the function in the virtual table with that ID
+//   is not the game's.
 // - "skill-id": CSF skills' IDs cannot be read.
 
 // The Address Library file to check in place of `real`.
