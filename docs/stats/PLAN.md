@@ -1399,7 +1399,7 @@ Follow-up, unassigned, our note: the test build logged once per load `Actor FF00
 
 #### G9 Action training hooks
 
-These are three tasks with no shared files, all after G1, each **parallel** with the others. A fourth task, G9d, is not a hook. The hooks are those of the [S6a result](#s6a-result); actions that fire very often train per encounter (ST-15, PR #55).
+These are three tasks, all after G1, each **parallel** with the others except for the places they share ([Order and parallelism](#order-and-parallelism)). A fourth task, G9d, is not a hook. The hooks are those of the [S6a result](#s6a-result); actions that fire very often train per encounter (ST-15, PR #55).
 
 - **G9a Combat:** swing, bow draw, crossbow load, hit, staves, unarmed and gloves, fighting, spell cast.
   - Swing: `weaponSwing` and `weaponLeftSwing` through slot 1 of vtable 208044, with the weapon in that hand; W is its weight.
@@ -1429,7 +1429,7 @@ These are three tasks with no shared files, all after G1, each **parallel** with
 
 #### G10 Action checks
 
-Three tasks, all after C7a, each **parallel**. Each hook calls `StatsService::checkValue` and `checkResult` (C7a) inside the game's own computation, records which thread it runs on and follows G1's thread rule for values needed at once (assumption 15); in S6b every check ran on worker threads (428 to 440). The sites are those of the [S6b result](#s6b-result), each found by its scan (as many matches as expected, vanilla targets); a site that is not found stays unpatched for the session, and the log says why, with no message box ([D9](#decisions-taken)).
+Three tasks, all after C7a, each **parallel** with the others except for the places they share ([Order and parallelism](#order-and-parallelism)). Each hook calls `StatsService::checkValue` and `checkResult` (C7a) inside the game's own computation, records which thread it runs on and follows G1's thread rule for values needed at once (assumption 15); in S6b every check ran on worker threads (428 to 440). The sites are those of the [S6b result](#s6b-result), each found by its scan (as many matches as expected, vanilla targets); a site that is not found stays unpatched for the session, and the log says why, with no message box ([D9](#decisions-taken)).
 
 - **G10a:** lockpicking and pickpocket.
   - Lockpicking: the three calls in the lock setup 51964: the sweet spot 26488 at +0x90, the partial pick angle 26489 at +0xA8 and the pick break 26490 at +0x1AF. Which of them the check drives (ST-15 names the sweet spot) is part of the result mapping, OQ-5.
@@ -1603,6 +1603,12 @@ Three tasks, all after C7a, each **parallel**. Each hook calls `StatsService::ch
   - The stat box amendments of PR #31: C9a only adds files and runs at any time. C3a runs in parallel with C8, C7a and C9a. C9b follows C3a, C9a and the merge of C8 (`stat_value.h`), and runs in parallel with C7a. C3b (PR #33) runs at any time. C9c follows C9b and C3b. C9d (S2) runs at any time once PR #41 is merged. U1 needs C9c and C9d, A1 needs C9b.
   - The compatibility warning (PR #43): C3c runs at any time; C10 follows C3c. Both must merge before K1, which also needs U1.
   - That [G6a](#g6a-failed-hook-installs-are-only-logged) comes next, before G7, is the user's decision (2026-12-25), and only that. That G7, G7a, G7b, G8, G9a to G9c and G10a to G10c wait for G6a is a planning choice: they install hooks or event sinks that look up Address Library IDs or write to the game's code, so they use G6a's helpers. They run in parallel with each other once the rest of their dependencies are done. G9d installs nothing and does not wait for G6a.
+  - Shared files of the hook tasks still open (G9a to G9c, G10a to G10c, and G11 if it installs a hook or a sink), our planning choice after G7a and G7b: each keeps its own hooks in files of its own, but they meet in a few places, an exception to "Parallel" in the [conventions](#conventions-used-in-this-plan). So they are built in parallel and merged one after the other; the later one is rebased, and a short in-game run checks the build with both. The places:
+    - the install list in `onDataLoaded()` ([Messaging.cpp](../../modules/stats/plugin/src/Messaging.cpp));
+    - for a task that patches calls, the sum in `createGameTrampoline()` ([main.cpp](../../modules/stats/plugin/src/main.cpp)), which must hold the trampoline size of every hook. The byte counts in an earlier task's step list are those of its own build;
+    - the test build's log functions ([TestHooks.h](../../modules/stats/plugin/src/TestHooks.h), its .cpp and `NoTestHooks.cpp`): each hook task adds its own, as `testLogBreath()` and `testLogFall()`;
+    - the `Update` hook (208040 slot 0xAD) that G9a and G9b share ([G9](#g9-action-training-hooks), Interfaces);
+    - the actions file ([_default.json](../../modules/stats/data/actions/_default.json)): G9b changes the `DamageTaken` curves, G10b removes `Detection`.
   - [G6b](#g6b-unchecked-lookups-of-g1-to-g3-are-only-logged) follows G6a, whose helpers it uses; that is a planning choice. That it comes before G7 is the user's decision (2026-12-25). That G7a, G7b, G8, G9a to G9c and G10a to G10c wait for G6b too is a planning choice: they add lookups of the same kind (event sources, forms, actor values through G3's AvDeltas), which should use what G6b adds. G9d does not wait for it.
 
 ## Risks
