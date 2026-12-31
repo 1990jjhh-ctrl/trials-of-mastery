@@ -695,6 +695,57 @@ All Phase 2 tasks are checked by `unit` tests in `tom_stats_core_tests`. Expecte
 - **Verification:** `unit`: the tests of C9, C9b and C9c with the new order and headings; one overview page has no heading, and three have `Page 1 / 3` to `Page 3 / 3`; a group's stats on one page have the heading `Warrior`; each stat button has its row, also for a stat without a display name or short name (assumption 21), and actions and groups have none; the last point still leads to the first overview page; `cancelButton` is "Back" on every page of a list, and "Cancel" or "OK" on every page of the overview. `in-game`: runs 1 and 2 of [U1.md](../../modules/stats/tests/ingame/U1.md#runs) with the updated steps; their results go under a heading of their own, and those of U1 stay. In SkyUI's message box, which picks the button for Escape by itself, Escape never spends a point, on any kind of page. If it does with the new order, `showPage()` keeps the old order for the message box and maps the pressed index back.
 - **Depends on:** U1. **Parallel** with S11.
 
+#### C9f What the stat menu needs from the model (C9 amendment)
+
+- **Goal:** the model gives the menu what S11 found missing: all pages of the shown overview or list, names apart from values, and what a press did to the page. A task of its own, so that U3 and U4 change no core code.
+- **Covers:** ST-21 (the highlight after a point), ST-24 (the panel's size, long texts).
+- **Scope:** [stat_box_model.h](../../modules/stats/core/include/tom/stats/core/stat_box_model.h), [stat_box_model.cpp](../../modules/stats/core/src/stat_box_model.cpp) and [stat_box_model_test.cpp](../../modules/stats/tests/unit/stat_box_model_test.cpp); in `StatBox.cpp` only how the message box's text is put together.
+- **Interfaces** (proposed, on top of C9e's):
+
+  ```cpp
+  // A line of text. When it is too wide for the menu, the name loses its end
+  // and the rest stays: "Charisma" and " (CHA) 12 (40 / 100 XP)" on the
+  // overview, "Charisma" and ": 12" in a list.
+  struct TextLine
+  {
+      std::string name;
+      std::string rest;
+
+      bool operator==(const TextLine&) const = default;
+  };
+
+  // What a press did to the page shown.
+  enum class PageChange
+  {
+      Opened,      // another overview or list, or a page that changed by itself
+      Turned,      // another page of the same one
+      PointSpent,  // the same page of the same list, with a point less
+      Unchanged,   // the press did nothing, or it closed the box
+  };
+  ```
+
+  - `Page::text` becomes `std::vector<TextLine> lines`, and `StatRow::detail` a `TextLine`. The message box joins them to the text it shows today. The split:
+
+    | Text | `name` | `rest` |
+    | --- | --- | --- |
+    | Overview, a stat | `Charisma` | ` (CHA) 12 (40 / 100 XP)` |
+    | Overview, a stat without a display name | `LUC` | ` 7 (0 / 100 XP)` |
+    | Row of a stat | `Charisma` | `: 12` |
+    | Row of a stat without a display name | empty | `7` |
+    | Row of a stat whose value cannot be read | `Charisma`, or empty without a display name | empty |
+    | List, the free points | `Free points` | `: 3` |
+    | A group's name, also with its part | `Luck (1 / 3)` | empty |
+    | A line of a provider (ST-26) | the whole line, a value included | empty |
+  - `StatBoxModel::pages()` gives all pages of the overview or list that is shown, for `FitPages()`.
+  - `PressResult` gains the `PageChange`. The last point leads to the overview, so it is `Opened`, and so is a page that changed behind the box. `Unchanged` comes with an error for a button that the page does not have and for a point that the service did not assign, and without one for `Closed`, where no page follows.
+- **Also here,** from the review and verification of C9e (PR #88), since they are in the same files:
+  - the comment on `StatBoxLayout::linesPerPage` says that a heading does not count;
+  - the comment line above `StatBoxModel` that ends with "Every page closes with "OK", or offers" is wrapped like the others;
+  - a test for the row of a stat whose value cannot be read;
+  - a test where two pages differ only in the heading, and one where they differ only in `cancelButton`, so that `press(button, shown)` notices both.
+- **Verification:** `unit`: the message box's texts are unchanged; each row of the table above, and a name with a bracket or a colon; `pages()` for an overview, for a list on one page and on several, and for a group's list; each `PageChange`, with the last point, a page that changed behind the box, `Closed`, a button that the page does not have and a point that the service did not assign; and the tests above. No in-game run: nothing the player sees changes.
+- **Depends on:** C9e. **Parallel** with U3a.
+
 #### C10 Incompatible-mod detection and warning (core part of ST-28)
 
 - **Goal:** the game-independent part of ST-28 as pure functions, so K1 only adapts the game's plugin lists, the message box and the file write: which entries are detected, which of them the warning names, its text, the list after "Don't show again", and the INI text with that list written in (assumption 18).
@@ -1275,7 +1326,7 @@ What the game's code asks of the menu (*read*):
 - `UI::modal` keeps the journal and the skills menu from the input (52200). Any modal menu that closes clears it, also a message box above ours, so the menu sets it again in `AdvanceMovie` (*seen*).
 - CommonLibSSE-NG's `IMenu::AdvanceMovie` gives the movie the current time in place of the interval (compare 82307), so the menu overrides it.
 
-What this means for the tasks is in [U3a](#u3a-the-stat-menus-swf-and-its-check-in-ci), [U3](#u3-stat-menu) and [U4](#u4-the-stat-box-in-the-stat-menu).
+What this means for the tasks is in [U3a](#u3a-the-stat-menus-swf-and-its-check-in-ci), [C9f](#c9f-what-the-stat-menu-needs-from-the-model-c9-amendment), [U3](#u3-stat-menu) and [U4](#u4-the-stat-box-in-the-stat-menu).
 
 Not covered:
 
