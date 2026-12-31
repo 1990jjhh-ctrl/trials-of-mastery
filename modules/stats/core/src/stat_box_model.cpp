@@ -28,8 +28,8 @@ constexpr std::string_view kNext = "Next";
 
 // A group name and one line, so a page shows at least one line of a section.
 constexpr std::size_t kMinLinesPerPage = 2;
-// The most buttons an overview page needs: "Back", "Level Up", "Cancel" and
-// "Next". It leaves a paged list room for "Back", "Next" and two items.
+// The most buttons an overview page needs: "Level Up", "Next", "Back" and
+// "Cancel". It leaves a paged list room for "Back", "Next" and two items.
 constexpr std::size_t kMinButtons = 4;
 
 // The stat box shows whole numbers (ST-24; Stats plan, assumption 17).
@@ -273,18 +273,17 @@ StatBoxModel::View StatBoxModel::statsView() const
 	const std::size_t        index = std::min(overviewPage_, texts.size() - 1);
 	View                     result;
 	result.page.text = std::move(texts[index]);
-	if (index > 0) {
-		result.add(kBack, Open{ .screen = Screen::Stats, .group = {}, .page = index - 1 });
-	}
-	if (canAssign()) {
+	const bool levelUp = canAssign();
+	if (levelUp) {
 		result.add(kLevelUp, Open{ .screen = Screen::LevelUp, .group = {}, .page = 0 });
-		result.add(kCancel, Close{});
-	} else {
-		result.add(kOk, Close{});
 	}
 	if (index + 1 < texts.size()) {
 		result.add(kNext, Open{ .screen = Screen::Stats, .group = {}, .page = index + 1 });
 	}
+	if (index > 0) {
+		result.add(kBack, Open{ .screen = Screen::Stats, .group = {}, .page = index - 1 });
+	}
+	result.add(levelUp ? kCancel : kOk, Close{});
 	return result;
 }
 
@@ -338,10 +337,6 @@ StatBoxModel::View StatBoxModel::listView(View items, Open back, std::string_vie
 
 	View result;
 	result.page.text = heading.empty() ? points : std::format("{}\n{}", heading, points);
-	if (index > 0) {
-		back = Open{ .screen = screen_, .group = group_, .page = index - 1 };
-	}
-	result.add(kBack, std::move(back));
 	const Part shown = part(n, count, index);
 	for (std::size_t item = shown.first; item < shown.first + shown.size; ++item) {
 		result.page.buttons.push_back(std::move(items.page.buttons[item]));
@@ -350,6 +345,10 @@ StatBoxModel::View StatBoxModel::listView(View items, Open back, std::string_vie
 	if (index + 1 < count) {
 		result.add(kNext, Open{ .screen = screen_, .group = group_, .page = index + 1 });
 	}
+	if (index > 0) {
+		back = Open{ .screen = screen_, .group = group_, .page = index - 1 };
+	}
+	result.add(kBack, std::move(back));
 	return result;
 }
 

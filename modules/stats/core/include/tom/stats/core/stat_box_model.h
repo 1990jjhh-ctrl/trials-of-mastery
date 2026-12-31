@@ -60,7 +60,7 @@ struct PressResult
 struct StatBoxLayout
 {
 	// The most buttons one message box can show. The model raises it to 4,
-	// the most an overview page needs: "Back", "Level Up", "Cancel", "Next".
+	// the most an overview page needs: "Level Up", "Next", "Back", "Cancel".
 	std::size_t maxButtons = 0;
 	// The most lines of text one message box shows, the INI's LinesPerPage
 	// (ST-24, Settings::statBoxLinesPerPage). The model raises it to 2, a
@@ -83,23 +83,24 @@ struct StatBoxLayout
 // the first of several (ST-24; Stats plan, assumption 17). Each page holds as
 // many whole sections, in order, as fit; a section longer than a page gets
 // pages of its own, as few as it needs, with its lines spread evenly, each
-// headed "<group> (<i> / <k>)". From the second page on, the first button is
-// "Back" to the previous page, and a page with a following one ends with
-// "Next". Every page closes with "OK", or
-// offers "Level Up" and "Cancel" while free points are pending and no module
-// has claimed point assignment (ST-21, ST-22). "Cancel" closes the box and
-// leaves the points pending. "Level Up" shows the pending points and one
-// button per stat that takes free points (ST-2) with its label and effective
-// value, after "Back" to the page "Level Up" was pressed on (Stats plan,
-// assumption 17); each stat button assigns one point, and the last point
-// leads back to the first page. When those stats and "Back" need more buttons
-// than one box has, "Level Up" shows one button per group instead, and each
-// group shows its stats (ST-21). A list of buttons, the groups or one group's
-// stats, that does not fit with "Back" either is split into pages with its
-// buttons spread evenly, each page with "Back" first and, but for the last,
-// "Next" last, its text headed "Level Up (<i> / <k>)" or
-// "<group> (<i> / <k>)" (Stats plan, assumption 17). "Back" on the first
-// page leaves the list, from the second page on it leads to the previous one.
+// headed "<group> (<i> / <k>)". Every page closes with "OK", or offers
+// "Level Up" and "Cancel" while free points are pending and no module has
+// claimed point assignment (ST-21, ST-22). A page with a following one has
+// "Next", and from the second page on, "Back" leads to the previous one. The
+// buttons come in the order "Level Up", "Next", "Back", then "Cancel" or "OK"
+// (Stats plan, assumption 21). "Cancel" closes the box and leaves the points
+// pending. "Level Up" shows the pending points and one button per stat that
+// takes free points (ST-2) with its label and effective value, then "Back" to
+// the page "Level Up" was pressed on; each stat button assigns one point, and
+// the last point leads back to the first page. When those stats and "Back"
+// need more buttons than one box has, "Level Up" shows one button per group
+// instead, and each group shows its stats (ST-21). A list of buttons, the
+// groups or one group's stats, that does not fit with "Back" either is split
+// into pages with its buttons spread evenly, each page but the last with
+// "Next" before "Back", its text headed "Level Up (<i> / <k>)" or
+// "<group> (<i> / <k>)" (Stats plan, assumptions 17 and 21). "Back" on the
+// first page leaves the list, from the second page on it leads to the
+// previous one.
 //
 // Groups come in the order of ST-21: the groups the stats files name except
 // Other, then the other groups in the order of their first active stat, so
@@ -180,11 +181,11 @@ private:
 	[[nodiscard]] View groupView() const;
 	// One button per stat, which assigns it a point.
 	[[nodiscard]] View statItems(std::vector<StatId> stats) const;
-	// The current page of the list of items on the current screen: "Back",
-	// which opens back from the first page, then the page's items, then
-	// "Next" if a page follows. The text names the free points, under
-	// "<title> (<i> / <k>)" when the list has pages, or else under
-	// unpagedTitle unless it is empty.
+	// The current page of the list of items on the current screen: the page's
+	// items, then "Next" if a page follows, then "Back", which opens back from
+	// the first page. The text names the free points, under
+	// "<title> (<i> / <k>)" when the list has pages, or else under unpagedTitle
+	// unless it is empty.
 	[[nodiscard]] View listView(View items, Open back, std::string_view title, std::string_view unpagedTitle) const;
 
 	// The active stats that take free points (ST-2).
