@@ -648,6 +648,7 @@ All Phase 2 tasks are checked by `unit` tests in `tom_stats_core_tests`. Expecte
 
 #### C9e Stat box pages for the menu (C9 amendment)
 
+- **Status:** merged (#88, 42f04f8; head 60f59f4), 2027-01-01. The results, and what was not run with it, are in [U1.md](../../modules/stats/tests/ingame/U1.md#observed-with-c9e). C9f takes the core's open points from its review, U4 the others.
 - **Goal:** the model says what the menu of D10 shows: which layout, the heading, the rows of the list, the order of the actions and what Escape presses.
 - **Covers:** ST-21 (rows of the list), ST-24 (two columns, page headings, Escape).
 - **Scope:** `modules/stats/core/include/tom/stats/core/stat_box_model.h`, `modules/stats/core/src/stat_box_model.cpp`, `modules/stats/tests/unit/stat_box_model_test.cpp`; in [StatBox.cpp](../../modules/stats/plugin/src/StatBox.cpp) only what `showPage()` hands to the message box; the steps of [U1.md](../../modules/stats/tests/ingame/U1.md#runs) that name buttons, their order or their index.
