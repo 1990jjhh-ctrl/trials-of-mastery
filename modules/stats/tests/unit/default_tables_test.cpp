@@ -35,6 +35,7 @@ using tom::stats::buildTables;
 using tom::stats::ContributionLedger;
 using tom::stats::CritKind;
 using tom::stats::CurveInput;
+using tom::stats::damageRedirectionShare;
 using tom::stats::Diagnostic;
 using tom::stats::entryValidator;
 using tom::stats::evaluate;
@@ -360,6 +361,19 @@ TEST_CASE("the shipped fall damage mitigation and breath duration grow with END 
 	actor.values[end].accumulated = 10;
 	CHECK(fallDamageMitigation(actor, tables.stats) > 0.0);
 	CHECK(breathDuration(actor, tables.stats) > 0.0);
+}
+
+TEST_CASE("the shipped damage redirection share grows with END (ST-11)", "[tables][data][redirection]")
+{
+	const auto   tables = builtShipped();
+	const StatId end{ "END" };
+	ActorStats   actor;
+	initStat(actor, end, 10);
+	// Not checked against 0: the share at the default base is open (OQ-6).
+	const double atDefaultBase = damageRedirectionShare(actor, tables.stats);
+
+	actor.values[end].accumulated = 10;
+	CHECK(damageRedirectionShare(actor, tables.stats) > atDefaultBase);
 }
 
 TEST_CASE("the shipped sneak reveal range grows with PER from 0 at its default base (ST-13a)", "[tables][data]")
