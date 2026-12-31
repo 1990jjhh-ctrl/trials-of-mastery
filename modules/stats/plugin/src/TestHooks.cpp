@@ -443,6 +443,7 @@ struct Failures
 	// Calls by an ID, or 0 for CustomSkills.dll, and an offset.
 	std::set<std::pair<std::uint64_t, std::uintptr_t>> writes;
 	bool                                               skillIds = false;
+	bool                                               levelUps = false;
 };
 
 // Adds what one line asks for; false if it is not one of the lines.
@@ -459,6 +460,10 @@ bool addFailure(Failures& failures, const std::string& line)
 	}
 	if (kind == "skill-id") {
 		failures.skillIds = true;
+		return true;
+	}
+	if (kind == "level-ups") {
+		failures.levelUps = true;
 		return true;
 	}
 	if (kind == "trampoline" && (second == "none" || second == "far" || numberIn<std::size_t>(second, 10))) {
@@ -1013,5 +1018,10 @@ bool testHidesSite(std::uint64_t function)
 bool testHidesSkillIds()
 {
 	return failures().skillIds;
+}
+
+bool testHoldsLevelUps()
+{
+	return failures().levelUps;
 }
 }

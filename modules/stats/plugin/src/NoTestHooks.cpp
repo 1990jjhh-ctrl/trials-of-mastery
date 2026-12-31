@@ -92,4 +92,9 @@ bool testHidesSkillIds()
 {
 	return false;
 }
+
+bool testHoldsLevelUps()
+{
+	return false;
+}
 }

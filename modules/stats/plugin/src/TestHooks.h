@@ -141,6 +141,8 @@ void testRegisterCsfCommands();
 //   is not the game's. With 39351, the bytes before the breath call are not
 //   found, though the call is.
 // - "skill-id": CSF skills' IDs cannot be read.
+// - "level-ups": no level-up is the last of its batch (LevelUps.cpp), as when
+//   the skills menu closes between two of them.
 
 // The Address Library file to check in place of `real`.
 [[nodiscard]] std::filesystem::path testAddressLibrary(const std::filesystem::path& real);
@@ -164,4 +166,6 @@ struct TrampolineMemory
 [[nodiscard]] bool testHidesSite(std::uint64_t function);
 
 [[nodiscard]] bool testHidesSkillIds();
+
+[[nodiscard]] bool testHoldsLevelUps();
 }
