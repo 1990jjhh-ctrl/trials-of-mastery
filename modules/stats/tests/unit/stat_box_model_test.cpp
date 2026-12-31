@@ -30,6 +30,7 @@ using tom::stats::Button;
 using tom::stats::Closed;
 using tom::stats::FreePoints;
 using tom::stats::Page;
+using tom::stats::PageLayout;
 using tom::stats::PressResult;
 using tom::stats::StatBoxLayout;
 using tom::stats::StatBoxModel;
@@ -84,16 +85,28 @@ std::vector<Button> withBack(std::vector<Button> buttons)
 	return buttons;
 }
 
-// A page of the overview.
+// A page of the overview, where Escape presses its last button, "Cancel" or
+// "OK" (ST-24).
 Page overview(std::string heading, std::string text, std::vector<Button> buttons)
 {
-	return Page{ .heading = std::move(heading), .text = std::move(text), .buttons = std::move(buttons) };
+	const std::size_t last = buttons.size() - 1;
+	return Page{ .layout = PageLayout::Columns,
+		.heading = std::move(heading),
+		.text = std::move(text),
+		.buttons = std::move(buttons),
+		.cancelButton = last };
 }
 
-// A page of a list: the stats, the groups or one group's stats.
+// A page of a list, the stats, the groups or one group's stats, where Escape
+// presses its last button, "Back" (ST-24).
 Page list(std::string heading, std::string text, std::vector<Button> buttons)
 {
-	return Page{ .heading = std::move(heading), .text = std::move(text), .buttons = std::move(buttons) };
+	const std::size_t last = buttons.size() - 1;
+	return Page{ .layout = PageLayout::List,
+		.heading = std::move(heading),
+		.text = std::move(text),
+		.buttons = std::move(buttons),
+		.cancelButton = last };
 }
 
 // Room for every stat button and "Back", so the box needs no group pages.
@@ -942,6 +955,51 @@ TEST_CASE("a group whose stats do not fit one box is split into pages", "[stat_b
 		CHECK(page.buttons == std::vector<Button>{ { "Next" }, { "OK" } });
 		CHECK(page.text.starts_with("Warrior\nStrength (STR) 10 (0 / 100 XP)\n"));
 		CHECK(fixture.stats.read(kPlayer, StatId{ "Mod:B" })->accumulated == 3);
+	}
+}
+
+TEST_CASE("Escape goes one step back", "[stat_box][pages]")
+{
+	Fixture    fixture;
+	const auto escapes = [](const Page& page) { return page.buttons.at(page.cancelButton).text; };
+
+	SECTION("on every overview page it presses OK")
+	{
+		StatBoxModel box = fixture.box(4, 4);
+
+		for (const Page& page : overviewPages(box)) {
+			CHECK(page.layout == PageLayout::Columns);
+			CHECK(escapes(page) == "OK");
+		}
+	}
+
+	SECTION("with pending points it presses Cancel on every overview page")
+	{
+		fixture.stats.onPlayerLevelUp(2);
+		StatBoxModel box = fixture.box(4, 4);
+
+		for (const Page& page : overviewPages(box)) {
+			CHECK(page.layout == PageLayout::Columns);
+			CHECK(escapes(page) == "Cancel");
+		}
+	}
+
+	SECTION("on every page of a list it presses Back and leaves the points pending")
+	{
+		fixture.stats.onPlayerLevelUp(2);
+		StatBoxModel box = fixture.box(4, 4);
+
+		// Level Up, its second page, Thief, and back out with Escape.
+		for (const std::size_t button : { 0U, 2U, 0U }) {
+			const Page page = nextPage(box.press(button));
+			CHECK(page.layout == PageLayout::List);
+			CHECK(escapes(page) == "Back");
+		}
+		CHECK(nextPage(box.press(box.page().cancelButton)).heading == "Level Up (2 / 2)");
+		CHECK(nextPage(box.press(box.page().cancelButton)).heading == "Level Up (1 / 2)");
+		CHECK(nextPage(box.press(box.page().cancelButton)).heading == "Page 1 / 4");
+		CHECK(closes(box.press(box.page().cancelButton)));
+		CHECK(fixture.stats.pendingPoints() == 3);
 	}
 }
 

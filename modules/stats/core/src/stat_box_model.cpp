@@ -286,6 +286,7 @@ StatBoxModel::View StatBoxModel::statsView() const
 	if (index > 0) {
 		result.add(kBack, Open{ .screen = Screen::Stats, .group = {}, .page = index - 1 });
 	}
+	result.page.cancelButton = result.actions.size();
 	result.add(levelUp ? kCancel : kOk, Close{});
 	return result;
 }
@@ -337,6 +338,7 @@ StatBoxModel::View StatBoxModel::listView(View items, Open back, std::string_vie
 	const std::size_t index = std::min(pageOf(screen_), count - 1);
 
 	View result;
+	result.page.layout = PageLayout::List;
 	result.page.heading = count > 1 ? partTitle(title, index, count) : std::string(unpagedTitle);
 	result.page.text = freePointsText(service_.pendingPoints());
 	const Part shown = part(n, count, index);
@@ -350,6 +352,7 @@ StatBoxModel::View StatBoxModel::listView(View items, Open back, std::string_vie
 	if (index > 0) {
 		back = Open{ .screen = screen_, .group = group_, .page = index - 1 };
 	}
+	result.page.cancelButton = result.actions.size();
 	result.add(kBack, std::move(back));
 	return result;
 }

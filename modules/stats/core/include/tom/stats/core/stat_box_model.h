@@ -30,13 +30,26 @@ struct Button
 	bool operator==(const Button&) const = default;
 };
 
+// How the stat menu lays a page out; the message box has one layout for both.
+enum class PageLayout
+{
+	Columns,  // the actions on the left, the text on the right (ST-24)
+	List,     // one row per button (ST-21)
+};
+
 struct Page
 {
+	PageLayout layout = PageLayout::Columns;
 	// E.g. "Page 2 / 3" or "Warrior (1 / 2)", or empty. It does not count
 	// toward the lines per page (Stats plan, assumption 21).
 	std::string         heading;
 	std::string         text;  // the sections, or "Free points: 3"
 	std::vector<Button> buttons;
+	// The index of the button that Escape and the gamepad's B press (ST-24):
+	// "Back" in a list, "Cancel" or "OK" on the overview. The message box
+	// does not use it; there the game picks the button (Stats plan,
+	// assumption 19).
+	std::size_t cancelButton = 0;
 
 	bool operator==(const Page&) const = default;
 };
