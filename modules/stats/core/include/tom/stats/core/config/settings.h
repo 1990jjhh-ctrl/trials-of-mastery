@@ -18,10 +18,11 @@ struct Settings
 	std::int32_t advanceInterval = 5;       // N of ST-6
 	std::int32_t freePointsPerLevelUp = 3;  // ST-20
 	// SKSE key codes: a DirectX scan code (1 to 255) for the key, a gamepad
-	// code (266 to 281) for the button. The defaults are decision D7 of the
-	// Stats plan.
+	// code (266 to 281) for the button. K is decision D7 of the Stats plan. X
+	// is our choice of a button that the skills menu does not use: it shows Y
+	// for "Legendary".
 	std::uint32_t statBoxKey = 37;             // K
-	std::uint32_t statBoxGamepadButton = 279;  // Y
+	std::uint32_t statBoxGamepadButton = 278;  // X
 	// ST-24: at least 2, a group name and one line. 15 is the line count of
 	// the core stats' overview, which the box shows at full size (Stats plan,
 	// S2 result).
