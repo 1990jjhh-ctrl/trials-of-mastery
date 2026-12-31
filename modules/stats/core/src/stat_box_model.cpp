@@ -28,8 +28,8 @@ constexpr std::string_view kNext = "Next";
 
 // A group name and one line, so a page shows at least one line of a section.
 constexpr std::size_t kMinLinesPerPage = 2;
-// The most buttons an overview page needs: "Back", "Level Up", "Cancel" and
-// "Next". It leaves a paged list room for "Back", "Next" and two items.
+// The most buttons an overview page needs: "Level Up", "Next", "Back" and
+// "Cancel". It leaves a paged list room for "Back", "Next" and two items.
 constexpr std::size_t kMinButtons = 4;
 
 // The stat box shows whole numbers (ST-24; Stats plan, assumption 17).
@@ -272,19 +272,22 @@ StatBoxModel::View StatBoxModel::statsView() const
 	std::vector<std::string> texts = overviewTexts();
 	const std::size_t        index = std::min(overviewPage_, texts.size() - 1);
 	View                     result;
-	result.page.text = std::move(texts[index]);
-	if (index > 0) {
-		result.add(kBack, Open{ .screen = Screen::Stats, .group = {}, .page = index - 1 });
+	if (texts.size() > 1) {
+		result.page.heading = std::format("Page {} / {}", index + 1, texts.size());
 	}
-	if (canAssign()) {
+	result.page.text = std::move(texts[index]);
+	const bool levelUp = canAssign();
+	if (levelUp) {
 		result.add(kLevelUp, Open{ .screen = Screen::LevelUp, .group = {}, .page = 0 });
-		result.add(kCancel, Close{});
-	} else {
-		result.add(kOk, Close{});
 	}
 	if (index + 1 < texts.size()) {
 		result.add(kNext, Open{ .screen = Screen::Stats, .group = {}, .page = index + 1 });
 	}
+	if (index > 0) {
+		result.add(kBack, Open{ .screen = Screen::Stats, .group = {}, .page = index - 1 });
+	}
+	result.page.cancelButton = result.actions.size();
+	result.add(levelUp ? kCancel : kOk, Close{});
 	return result;
 }
 
@@ -320,8 +323,8 @@ StatBoxModel::View StatBoxModel::statItems(std::vector<StatId> stats) const
 {
 	View result;
 	for (StatId& stat : stats) {
-		const std::string text = statButton(stat);
-		result.add(text, Assign{ std::move(stat) });
+		Button button = statButton(stat);
+		result.add(std::move(button), Assign{ std::move(stat) });
 	}
 	return result;
 }
@@ -333,15 +336,11 @@ StatBoxModel::View StatBoxModel::listView(View items, Open back, std::string_vie
 	const std::size_t n = items.actions.size();
 	const std::size_t count = n + 1 > layout_.maxButtons ? partCount(n, layout_.maxButtons - 2) : 1;
 	const std::size_t index = std::min(pageOf(screen_), count - 1);
-	const std::string heading = count > 1 ? partTitle(title, index, count) : std::string(unpagedTitle);
-	const std::string points = freePointsText(service_.pendingPoints());
 
 	View result;
-	result.page.text = heading.empty() ? points : std::format("{}\n{}", heading, points);
-	if (index > 0) {
-		back = Open{ .screen = screen_, .group = group_, .page = index - 1 };
-	}
-	result.add(kBack, std::move(back));
+	result.page.layout = PageLayout::List;
+	result.page.heading = count > 1 ? partTitle(title, index, count) : std::string(unpagedTitle);
+	result.page.text = freePointsText(service_.pendingPoints());
 	const Part shown = part(n, count, index);
 	for (std::size_t item = shown.first; item < shown.first + shown.size; ++item) {
 		result.page.buttons.push_back(std::move(items.page.buttons[item]));
@@ -350,6 +349,11 @@ StatBoxModel::View StatBoxModel::listView(View items, Open back, std::string_vie
 	if (index + 1 < count) {
 		result.add(kNext, Open{ .screen = screen_, .group = group_, .page = index + 1 });
 	}
+	if (index > 0) {
+		back = Open{ .screen = screen_, .group = group_, .page = index - 1 };
+	}
+	result.page.cancelButton = result.actions.size();
+	result.add(kBack, std::move(back));
 	return result;
 }
 
@@ -388,28 +392,35 @@ std::vector<std::string> StatBoxModel::sectionLines(const std::string& group, co
 	return lines;
 }
 
-std::string StatBoxModel::label(const StatId& stat) const
+std::string StatBoxModel::shortName(const StatId& stat) const
 {
 	std::string fallback(withoutNamespace(stat.name));
 	const auto  it = tables_.stats.find(stat);
-	if (it == tables_.stats.end()) {
-		return fallback;
-	}
-	const StatEntry& entry = it->second;
-	std::string      shortName = entry.shortName.value_or(std::move(fallback));
-	if (!entry.displayName) {
-		return shortName;
-	}
-	return std::format("{} ({})", *entry.displayName, shortName);
+	return it != tables_.stats.end() ? it->second.shortName.value_or(std::move(fallback)) : fallback;
 }
 
-std::string StatBoxModel::statButton(const StatId& stat) const
+std::optional<std::string> StatBoxModel::displayName(const StatId& stat) const
 {
+	const auto it = tables_.stats.find(stat);
+	return it != tables_.stats.end() ? it->second.displayName : std::nullopt;
+}
+
+std::string StatBoxModel::label(const StatId& stat) const
+{
+	const auto name = displayName(stat);
+	return name ? std::format("{} ({})", *name, shortName(stat)) : shortName(stat);
+}
+
+Button StatBoxModel::statButton(const StatId& stat) const
+{
+	const auto name = displayName(stat);
 	const auto reading = service_.read(service_.player(), stat);
 	if (!reading) {
-		return label(stat);
+		return Button{ .text = label(stat), .row = StatRow{ .button = shortName(stat), .detail = name.value_or("") } };
 	}
-	return std::format("{} {}", label(stat), valueText(reading->effective));
+	const std::string value = valueText(reading->effective);
+	return Button{ .text = std::format("{} {}", label(stat), value),
+		.row = StatRow{ .button = shortName(stat), .detail = name ? std::format("{}: {}", *name, value) : value } };
 }
 
 std::string StatBoxModel::groupOf(const StatId& stat) const
