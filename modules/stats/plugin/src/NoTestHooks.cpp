@@ -52,6 +52,8 @@ void testLogBoxAnswer(std::string_view /*name*/, std::size_t /*button*/) {}
 
 void testLogBoxUnanswered(std::string_view /*name*/) {}
 
+void testLogKey(const RE::ButtonEvent& /*button*/, std::uint32_t /*keyCode*/, const KeyContext& /*context*/) {}
+
 void testHookCritRoll(const AddressLookup& /*ids*/) {}
 
 std::size_t testTrampolineSize()

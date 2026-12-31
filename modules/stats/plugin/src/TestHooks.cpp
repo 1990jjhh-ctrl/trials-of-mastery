@@ -10,6 +10,7 @@
 
 #include "tom/stats/core/code_scan.h"
 #include "tom/stats/core/kept_record.h"
+#include "tom/stats/core/stat_box_key.h"
 #include "tom/stats/core/stats_service.h"
 
 #include <algorithm>
@@ -910,6 +911,16 @@ void testLogBoxAnswer(std::string_view name, std::size_t button)
 void testLogBoxUnanswered(std::string_view name)
 {
 	SKSE::log::info("Test box: {}, gone without a callback on thread {}", name, REX::W32::GetCurrentThreadId());
+}
+
+void testLogKey(const RE::ButtonEvent& button, std::uint32_t keyCode, const KeyContext& context)
+{
+	if (!context.skillsMenuOpen && !context.messageBoxWaiting) {
+		return;
+	}
+	SKSE::log::info("Test key: {} down, user event '{}'; skills menu {}, typing {}, message box waiting {}", keyCode,
+		button.GetUserEvent().c_str(), context.skillsMenuOpen ? "open" : "closed", context.typing,
+		context.messageBoxWaiting);
 }
 
 void testHookCritRoll(const AddressLookup& ids)

@@ -2,6 +2,7 @@
 
 #include "HookSites.h"
 #include "Service.h"
+#include "StatBox.h"
 
 #include "tom/stats/core/config/configuration.h"
 #include "tom/stats/core/stats_service.h"
@@ -165,12 +166,18 @@ void load(const AddressLookup& ids)
 	for (const auto& line : describe(configuration)) {
 		log(line);
 	}
+	const Settings        settings = configuration.settings.settings;
+	std::optional<Tables> boxTables;
+	if (configuration.tables) {
+		boxTables = *configuration.tables;  // the service keeps its own
+	}
 	auto service = buildService(std::move(configuration));
-	if (!service) {
+	if (!service || !boxTables) {
 		SKSE::log::error("The tables could not be built; there is no stats service this session");
 		return;
 	}
 	if (installService(std::move(service))) {
+		configureStatBox(settings, std::move(*boxTables));
 		SKSE::log::info("Stats service built");
 		SKSE::log::info(
 			"TODO(OQ-1): placeholder NPC values, the default base plus the race adjustment until the API "

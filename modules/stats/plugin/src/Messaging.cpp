@@ -13,6 +13,7 @@
 #include "LevelUps.h"
 #include "SkillTraining.h"
 #include "SkillXp.h"
+#include "StatBox.h"
 #include "TestHooks.h"
 
 #include <cstdint>
@@ -71,6 +72,7 @@ void onDataLoaded()
 	loadConfigurationAndService(ids);
 	install("Race changes", registerRaceChangeSinks, ids);
 	install("Level-up diagnostics", registerLevelUpDiagnostics, ids);
+	install("Stat box", installStatBox, ids);
 	install("Level-up hook", installLevelUpHandling, ids);
 	install("Skill training", registerSkillIncreaseSink, ids);
 	install("Skill XP", installSkillXpHooks, ids);

@@ -18,6 +18,7 @@ namespace RE
 {
 class ActiveEffect;
 class Actor;
+class ButtonEvent;
 class HitData;
 class MessageBoxData;
 class TESObjectREFR;
@@ -26,6 +27,7 @@ class TESObjectWEAP;
 
 namespace tom::stats
 {
+struct KeyContext;
 struct MessageBox;
 
 // Hooks for the in-game checks (modules/stats/tests/ingame/). Only a test build
@@ -93,6 +95,10 @@ void testLogFall(RE::Actor& actor, const MitigatedFall& fall);
 void testLogBox(const MessageBox& box, const RE::MessageBoxData& data);
 void testLogBoxAnswer(std::string_view name, std::size_t button);
 void testLogBoxUnanswered(std::string_view name);
+
+// Logs a key or gamepad button that goes down, with its SKSE key code: every one
+// in the skills menu or while a message box waits.
+void testLogKey(const RE::ButtonEvent& button, std::uint32_t keyCode, const KeyContext& context);
 
 // Hooks the game's crit roll, only to log it. It takes the trampoline memory
 // that testTrampolineSize() asks for on top of the plugin's.
