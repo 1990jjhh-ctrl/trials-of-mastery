@@ -23,8 +23,8 @@ struct Settings
 	std::uint32_t statBoxKey = 37;             // K
 	std::uint32_t statBoxGamepadButton = 279;  // Y
 	// ST-24: at least 2, a group name and one line. 15 is the line count of
-	// the core stats' overview, a placeholder until spike S2 of the Stats plan
-	// measures how many lines the box shows.
+	// the core stats' overview, which the box shows at full size (Stats plan,
+	// S2 result).
 	std::int32_t statBoxLinesPerPage = 15;
 	double       critChanceCap = 80.0;           // ST-13, in percent, from 0 to 100
 	bool         allowIncompatibleMods = false;  // the override of ST-28
