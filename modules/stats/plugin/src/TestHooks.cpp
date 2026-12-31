@@ -5,6 +5,7 @@
 #include "AvApplier.h"
 #include "CsfSkills.h"
 #include "HookSites.h"
+#include "MessageBox.h"
 #include "Service.h"
 
 #include "tom/stats/core/code_scan.h"
@@ -388,6 +389,10 @@ public:
 	RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* event,
 		RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
 	{
+		if (event != nullptr && std::string_view{ event->menuName.c_str() } == RE::MessageBoxMenu::MENU_NAME) {
+			SKSE::log::info("Test box: the message box menu {} on thread {}", event->opening ? "opened" : "closed",
+				REX::W32::GetCurrentThreadId());
+		}
 		if (event == nullptr || event->opening || !changed()) {
 			return RE::BSEventNotifyControl::kContinue;
 		}
@@ -879,6 +884,32 @@ void testLogFall(RE::Actor& actor, const MitigatedFall& fall)
 	SKSE::log::info("Test fall: {}, on thread {}: {} from the formula, {} after the perks, {} -> {} damage; Health {}",
 		formText(&actor), REX::W32::GetCurrentThreadId(), fall.formula, fall.perks, mitigation, fall.damage,
 		actor.AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth));
+}
+
+void testLogBox(const MessageBox& box, const RE::MessageBoxData& data)
+{
+	std::string text = box.text;
+	for (auto at = text.find('\n'); at != std::string::npos; at = text.find('\n', at)) {
+		text.replace(at, 1, " | ");
+	}
+	std::string buttons;
+	for (std::size_t i = 0; i < box.buttons.size(); ++i) {
+		buttons += std::format("{}{} \"{}\"", i == 0 ? "" : ", ", i, box.buttons[i]);
+	}
+	SKSE::log::info("Test box: {}, {} lines: {}", box.name, std::ranges::count(box.text, '\n') + 1, text);
+	SKSE::log::info("Test box: {}, {} buttons: {}; isCancellable {}, cancelButtonIndex {}, on thread {}", box.name,
+		box.buttons.size(), buttons, data.isCancellable, data.cancelButtonIndex, REX::W32::GetCurrentThreadId());
+}
+
+void testLogBoxAnswer(std::string_view name, std::size_t button)
+{
+	SKSE::log::info("Test box: {}, the callback runs with button {} on thread {}", name, button,
+		REX::W32::GetCurrentThreadId());
+}
+
+void testLogBoxUnanswered(std::string_view name)
+{
+	SKSE::log::info("Test box: {}, gone without a callback on thread {}", name, REX::W32::GetCurrentThreadId());
 }
 
 void testHookCritRoll(const AddressLookup& ids)

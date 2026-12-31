@@ -46,6 +46,12 @@ void testLogBreath(const RE::Actor& /*actor*/, const BreathUpdate& /*update*/) {
 
 void testLogFall(RE::Actor& /*actor*/, const MitigatedFall& /*fall*/) {}
 
+void testLogBox(const MessageBox& /*box*/, const RE::MessageBoxData& /*data*/) {}
+
+void testLogBoxAnswer(std::string_view /*name*/, std::size_t /*button*/) {}
+
+void testLogBoxUnanswered(std::string_view /*name*/) {}
+
 void testHookCritRoll(const AddressLookup& /*ids*/) {}
 
 std::size_t testTrampolineSize()

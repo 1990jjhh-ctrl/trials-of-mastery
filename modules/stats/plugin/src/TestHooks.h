@@ -19,12 +19,15 @@ namespace RE
 class ActiveEffect;
 class Actor;
 class HitData;
+class MessageBoxData;
 class TESObjectREFR;
 class TESObjectWEAP;
 }
 
 namespace tom::stats
 {
+struct MessageBox;
+
 // Hooks for the in-game checks (modules/stats/tests/ingame/). Only a test build
 // has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in every other
 // build they do nothing (NoTestHooks.cpp).
@@ -83,6 +86,13 @@ void testLogBreath(const RE::Actor& actor, const BreathUpdate& update);
 // Health the actor has before it. testLogDamage() logs the damage that comes of
 // it, after the difficulty multiplier.
 void testLogFall(RE::Actor& actor, const MitigatedFall& fall);
+
+// Log what a message box (MessageBox.h) shows before it is queued, the button
+// that answers it, and that it went away without an answer. The test build also
+// logs when the game's message box menu opens and closes.
+void testLogBox(const MessageBox& box, const RE::MessageBoxData& data);
+void testLogBoxAnswer(std::string_view name, std::size_t button);
+void testLogBoxUnanswered(std::string_view name);
 
 // Hooks the game's crit roll, only to log it. It takes the trampoline memory
 // that testTrampolineSize() asks for on top of the plugin's.

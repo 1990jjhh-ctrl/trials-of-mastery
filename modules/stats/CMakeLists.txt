@@ -105,6 +105,7 @@ if(TOM_BUILD_PLUGIN)
         plugin/src/LevelUpHook.cpp
         plugin/src/LevelUps.cpp
         plugin/src/main.cpp
+        plugin/src/MessageBox.cpp
         plugin/src/Messaging.cpp
         plugin/src/Serialization.cpp
         plugin/src/Service.cpp
