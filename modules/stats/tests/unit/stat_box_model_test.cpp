@@ -1366,6 +1366,17 @@ TEST_CASE("a press says what it did to the page", "[stat_box][changes]")
 		CHECK(box.press(0).change == PageChange::Turned);  // Next
 	}
 
+	SECTION("a claim puts the overview page that the list was opened from in its place")
+	{
+		StatBoxModel box = fixture.box(kRoomForAll, 8);
+		REQUIRE(box.press(1).change == PageChange::Turned);  // Next
+		REQUIRE(box.press(0).change == PageChange::Opened);  // Level Up
+		REQUIRE(fixture.stats.claimPointAssignment("Mod:Professions"));
+
+		CHECK(box.page().heading == "Page 2 / 2");
+		CHECK(box.press(0).change == PageChange::Turned);  // Back
+	}
+
 	SECTION("closing the box changes no page")
 	{
 		StatBoxModel      box = fixture.box();
