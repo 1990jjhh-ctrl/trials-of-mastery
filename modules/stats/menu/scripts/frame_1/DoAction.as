@@ -63,6 +63,12 @@ var panelSize = undefined;
 var pageClip = undefined;
 var buttons = new Array();
 var focused = -1;
+// The button under the mouse, or -1. The mouse moves the highlight only when it
+// moves itself: a button that a new page puts under a resting mouse rolls over
+// too, and would take the highlight from the button that the plugin chose.
+var hovered = -1;
+var mouseAtPage = undefined;
+var mouseAtMove = undefined;
 
 // FxDelegate takes the first argument as the ID of an answer, which nobody
 // waits for.
@@ -138,6 +144,11 @@ function setFocus(index)
 	buttons[index].caption._alpha = 100;
 }
 
+function mousePosition()
+{
+	return _root._xmouse + " " + _root._ymouse;
+}
+
 function addButton(text, x, y)
 {
 	var depth = pageClip.getNextHighestDepth();
@@ -155,7 +166,15 @@ function addButton(text, x, y)
 	clip._focusrect = false;
 	clip.onRollOver = function()
 	{
-		setFocus(this.index);
+		hovered = this.index;
+		if (mousePosition() != mouseAtPage)
+		{
+			setFocus(hovered);
+		}
+	};
+	clip.onRollOut = function()
+	{
+		hovered = -1;
 	};
 	clip.onPress = function()
 	{
@@ -306,6 +325,9 @@ function ShowPage(focus)
 	pageClip = _root.createEmptyMovieClip("page", 1);
 	buttons = new Array();
 	focused = -1;
+	hovered = -1;
+	mouseAtPage = mousePosition();
+	mouseAtMove = mouseAtPage;
 	if (page.kind == "list")
 	{
 		showList(page);
@@ -339,4 +361,16 @@ keys.onKeyDown = function()
 	}
 };
 Key.addListener(keys);
+
+// For a mouse that moves within the button it rested on.
+var mouse = new Object();
+mouse.onMouseMove = function()
+{
+	if (mousePosition() != mouseAtMove)
+	{
+		mouseAtMove = mousePosition();
+		setFocus(hovered);
+	}
+};
+Mouse.addListener(mouse);
 _root._focusrect = false;
