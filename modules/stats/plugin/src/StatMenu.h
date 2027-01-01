@@ -36,8 +36,10 @@ struct MenuView
 	PageChange        change = PageChange::Opened;
 };
 
-// Exactly one of them is called, once, for each view that showStatMenu() takes.
-// An exception is logged. Do not hold a lock that they take while calling
+// Exactly one of them is called, once, for each view that showStatMenu() takes,
+// with one exception: none, if the game loses the request to open the menu, as
+// it does while its queue for the UI is full (13631). The menu then counts as
+// open for the rest of the session. An exception is logged. Do not hold a lock that they take while calling
 // showStatMenu().
 struct MenuCallbacks
 {

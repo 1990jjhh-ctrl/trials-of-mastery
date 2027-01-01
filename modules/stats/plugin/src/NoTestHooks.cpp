@@ -115,4 +115,9 @@ bool testHoldsLevelUps()
 {
 	return false;
 }
+
+bool testLosesMenuHide()
+{
+	return false;
+}
 }

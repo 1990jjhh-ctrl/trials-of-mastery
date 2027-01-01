@@ -264,6 +264,8 @@ private:
 
 	void press(double number);
 	void answer(std::size_t button);
+	// Asks the game to close the menu, which it does later.
+	void close();
 
 	static StatMenu& of(const RE::FxDelegateArgs& args)
 	{
@@ -282,6 +284,8 @@ private:
 
 	bool usable_ = false;
 	bool failed_ = false;
+	// Whether the game has been asked to close the menu.
+	bool closing_ = false;
 	// Those of the view shown, until one of them is called.
 	std::optional<MenuCallbacks> callbacks_;
 
@@ -372,8 +376,14 @@ void StatMenu::press(double number)
 
 void StatMenu::answer(std::size_t button)
 {
-	if (!callbacks_ || failed_) {
-		return;  // the menu is closing
+	if (closing_) {
+		// The game loses the request while its queue is full (13631), and the menu
+		// would stay open. A second one changes nothing: the menu is gone by then.
+		close();
+		return;
+	}
+	if (!callbacks_) {
+		return;  // `pressed` runs, and can still show a view
 	}
 	testLogMenuAnswer(button, shownFor(), *uiMovie);
 	const auto callbacks = std::exchange(callbacks_, std::nullopt);
@@ -384,7 +394,17 @@ void StatMenu::answer(std::size_t button)
 			return;
 		}
 	}
-	RE::UIMessageQueue::GetSingleton()->AddMessage(kStatMenuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
+	close();
+}
+
+void StatMenu::close()
+{
+	if (std::exchange(closing_, true)) {
+		SKSE::log::info("Stat menu: a press while it closes; the game is asked again to close it");
+	}
+	if (!testLosesMenuHide()) {
+		RE::UIMessageQueue::GetSingleton()->AddMessage(kStatMenuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
+	}
 }
 
 // Takes the request for the menu, and returns whether the game must open it.

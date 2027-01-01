@@ -518,6 +518,7 @@ struct Failures
 	std::set<std::pair<std::uint64_t, std::uintptr_t>> writes;
 	bool                                               skillIds = false;
 	bool                                               levelUps = false;
+	bool                                               menuHide = false;
 };
 
 // Adds what one line asks for; false if it is not one of the lines.
@@ -538,6 +539,10 @@ bool addFailure(Failures& failures, const std::string& line)
 	}
 	if (kind == "level-ups") {
 		failures.levelUps = true;
+		return true;
+	}
+	if (kind == "menu-hide") {
+		failures.menuHide = true;
 		return true;
 	}
 	if (kind == "trampoline" && (second == "none" || second == "far" || numberIn<std::size_t>(second, 10))) {
@@ -1161,5 +1166,15 @@ bool testHidesSkillIds()
 bool testHoldsLevelUps()
 {
 	return failures().levelUps;
+}
+
+bool testLosesMenuHide()
+{
+	static std::atomic<bool> lost{ false };
+	if (!failures().menuHide || lost.exchange(true)) {
+		return false;
+	}
+	SKSE::log::warn("Test: the request to close the stat menu is lost");
+	return true;
 }
 }

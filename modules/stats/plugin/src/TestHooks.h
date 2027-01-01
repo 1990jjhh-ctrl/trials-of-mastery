@@ -174,6 +174,8 @@ void testRegisterCsfCommands();
 // - "skill-id": CSF skills' IDs cannot be read.
 // - "level-ups": no level-up is the last of its batch (LevelUps.cpp), as when
 //   the skills menu closes between two of them.
+// - "menu-hide": the first request to close the stat menu is lost, as when the
+//   game's queue for the UI is full (StatMenu.cpp).
 
 // The Address Library file to check in place of `real`.
 [[nodiscard]] std::filesystem::path testAddressLibrary(const std::filesystem::path& real);
@@ -199,4 +201,7 @@ struct TrampolineMemory
 [[nodiscard]] bool testHidesSkillIds();
 
 [[nodiscard]] bool testHoldsLevelUps();
+
+// Whether this request to close the stat menu is lost.
+[[nodiscard]] bool testLosesMenuHide();
 }
