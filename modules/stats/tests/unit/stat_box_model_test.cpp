@@ -1026,6 +1026,24 @@ TEST_CASE("only a stat's button has a row for the list", "[stat_box][rows]")
 	}
 }
 
+TEST_CASE("a stat whose value cannot be read has a button and a row without it", "[stat_box][rows]")
+{
+	const StatId kLuc{ "Luck:LUC" };
+	Tables       tables = defaultTables();
+	addEntry(tables, kLuc, "Luck");
+	// The service does not know the player, so it has no value to read.
+	StatsService stats(tom::stats::Settings{}, tables, kPlayer);
+	REQUIRE(stats.registerStat(kLuc));
+	stats.onPlayerLevelUp(2);
+	const StatBoxSections sections;
+	StatBoxModel          box(stats, tables, sections, StatBoxLayout{ .maxButtons = kRoomForAll, .linesPerPage = kRoomForAllLines });
+
+	const Page page = nextPage(box.press(0));
+
+	CHECK(page.buttons.at(7) == Button{ .text = "Charisma (CHA)", .row = StatRow{ .button = "CHA", .detail = "Charisma" } });
+	CHECK(page.buttons.at(8) == Button{ .text = "LUC", .row = StatRow{ .button = "LUC", .detail = "" } });
+}
+
 TEST_CASE("Escape goes one step back", "[stat_box][pages]")
 {
 	Fixture    fixture;
@@ -1096,6 +1114,26 @@ TEST_CASE("a button counts only on the page the box showed", "[stat_box]")
 	SECTION("on an unchanged page it is pressed")
 	{
 		CHECK(closes(box.press(0, shown)));
+	}
+
+	SECTION("on a page with another heading it is not pressed")
+	{
+		Page other = shown;
+		other.heading = "Page 1 / 2";
+
+		const PressResult result = box.press(0, other);
+		CHECK(result.error);
+		CHECK(nextPage(result) == shown);
+	}
+
+	SECTION("on a page where Escape presses another button it is not pressed")
+	{
+		Page other = shown;
+		other.cancelButton = shown.cancelButton + 1;
+
+		const PressResult result = box.press(0, other);
+		CHECK(result.error);
+		CHECK(nextPage(result) == shown);
 	}
 
 	SECTION("after a level-up behind the open box, OK leads to the page with the new points")
