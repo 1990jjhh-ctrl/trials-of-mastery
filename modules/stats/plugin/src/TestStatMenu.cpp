@@ -1,6 +1,7 @@
 // The test boxes of testRegisterMenuKeys() (TestHooks.h), built only with
 // TOM_STATS_TEST_HOOKS.
 
+#include "LevelUps.h"
 #include "MessageBox.h"
 #include "StatMenu.h"
 #include "TestHooks.h"
@@ -36,6 +37,7 @@ constexpr std::uint32_t kKeyFirstBox = 2;  // 1, then 2 to 8
 constexpr std::uint32_t kKeyTwice = 22;    // U
 constexpr std::uint32_t kKeyMessage = 49;  // N
 constexpr std::uint32_t kKeyHide = 35;     // H
+constexpr std::uint32_t kKeyLevelUp = 38;  // L
 
 // The most the stat menu shows (Stats plan, assumption 21 and U4).
 constexpr StatBoxLayout kMenuLayout{ .maxButtons = 15, .linesPerPage = 20 };
@@ -298,6 +300,15 @@ void openBox(std::size_t number)
 	showBox(box, box->model().page(), PageChange::Opened);
 }
 
+// What the level-up hook does after the last of consecutive level-ups. The
+// player's level stays, so each one is a level-up to the same level.
+void raiseLevelUp()
+{
+	const auto level = RE::PlayerCharacter::GetSingleton()->GetLevel() + 1;
+	SKSE::log::info("Test menu: a level-up to level {} while the stat menu is {}", level, statMenuOpen() ? "open" : "closed");
+	handlePlayerLevelUp(level, false);
+}
+
 void onKey(std::uint32_t key)
 {
 	if (key >= kKeyFirstBox && key < kKeyFirstBox + kTestBoxes) {
@@ -307,6 +318,8 @@ void onKey(std::uint32_t key)
 		openBox(2);
 	} else if (key == kKeyMessage) {
 		queueMessageBox("A message box of the game.");
+	} else if (key == kKeyLevelUp) {
+		raiseLevelUp();
 	} else if (key == kKeyHide && statMenuOpen()) {
 		SKSE::log::info("Test menu: the game is asked to hide the menu");
 		RE::UIMessageQueue::GetSingleton()->AddMessage(kStatMenuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
@@ -363,6 +376,6 @@ void testRegisterMenuKeys()
 {
 	RE::UI::GetSingleton()->AddEventSink<RE::MenuOpenCloseEvent>(&g_sinks);
 	RE::BSInputDeviceManager::GetSingleton()->AddEventSink<RE::InputEvent*>(&g_sinks);
-	SKSE::log::info("Test menu: the keys 1 to {}, U, N and H work in the skills menu and the stat menu", kTestBoxes);
+	SKSE::log::info("Test menu: the keys 1 to {}, U, N, H and L work in the skills menu and the stat menu", kTestBoxes);
 }
 }
