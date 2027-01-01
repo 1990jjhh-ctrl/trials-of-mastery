@@ -89,9 +89,20 @@ struct Closed
 	bool operator==(const Closed&) const = default;
 };
 
+// What a press did to the page shown, for the menu's highlight (ST-21) and its
+// pause after a page change (ST-24; Stats plan, assumption 21).
+enum class PageChange
+{
+	Opened,      // another overview or list, or a page that changed by itself
+	Turned,      // another page of the same one
+	PointSpent,  // the same page of the same list, with a point less
+	Unchanged,   // the press did nothing, or it closed the box
+};
+
 struct PressResult
 {
 	std::variant<Page, Closed> next;
+	PageChange                 change = PageChange::Unchanged;
 	// The AvDeltas of the free point the press assigned, if it assigned one
 	// (ST-10); the game layer applies them to the player.
 	std::vector<AvDelta> deltas;

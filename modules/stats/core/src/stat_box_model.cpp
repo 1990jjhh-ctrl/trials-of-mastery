@@ -243,34 +243,39 @@ PressResult StatBoxModel::press(std::size_t button)
 {
 	View current = view();
 	if (button >= current.actions.size()) {
-		return PressResult{ .next = std::move(current.page), .deltas = {}, .error = Error{ std::format("the page has no button {}", button) } };
+		return PressResult{ .next = std::move(current.page), .change = PageChange::Unchanged, .deltas = {}, .error = Error{ std::format("the page has no button {}", button) } };
 	}
 	const Action action = std::move(current.actions[button]);
 	if (std::holds_alternative<Close>(action)) {
 		startOver();
-		return PressResult{ .next = Closed{}, .deltas = {}, .error = std::nullopt };
+		return PressResult{ .next = Closed{}, .change = PageChange::Unchanged, .deltas = {}, .error = std::nullopt };
 	}
 	if (const auto* open = std::get_if<Open>(&action)) {
+		// The screen shown, which is the overview when the points of a list are
+		// gone (screen()).
+		const PageChange change = open->screen == screen() ? PageChange::Turned : PageChange::Opened;
 		show(*open);
-		return PressResult{ .next = page(), .deltas = {}, .error = std::nullopt };
+		return PressResult{ .next = page(), .change = change, .deltas = {}, .error = std::nullopt };
 	}
 	auto deltas = service_.assignFreePoint(std::get<Assign>(action).stat);
 	if (!deltas) {
-		return PressResult{ .next = page(), .deltas = {}, .error = std::move(deltas.error()) };
+		return PressResult{ .next = page(), .change = PageChange::Unchanged, .deltas = {}, .error = std::move(deltas.error()) };
 	}
+	PageChange change = PageChange::PointSpent;
 	if (!canAssign()) {
 		// After the last point the box starts over on its first page (ST-21),
 		// also when points become pending again while it is open.
 		startOver();
+		change = PageChange::Opened;
 	}
-	return PressResult{ .next = page(), .deltas = std::move(*deltas), .error = std::nullopt };
+	return PressResult{ .next = page(), .change = change, .deltas = std::move(*deltas), .error = std::nullopt };
 }
 
 PressResult StatBoxModel::press(std::size_t button, const Page& shown)
 {
 	Page current = page();
 	if (current != shown) {
-		return PressResult{ .next = std::move(current), .deltas = {}, .error = Error{ "the page changed while the box showed it" } };
+		return PressResult{ .next = std::move(current), .change = PageChange::Opened, .deltas = {}, .error = Error{ "the page changed while the box showed it" } };
 	}
 	return press(button);
 }

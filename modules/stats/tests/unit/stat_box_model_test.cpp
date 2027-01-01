@@ -31,6 +31,7 @@ using tom::stats::Closed;
 using tom::stats::FreePoints;
 using tom::stats::messageText;
 using tom::stats::Page;
+using tom::stats::PageChange;
 using tom::stats::PageLayout;
 using tom::stats::PressResult;
 using tom::stats::SectionProvider;
@@ -1296,5 +1297,105 @@ TEST_CASE("a button counts only on the page the box showed", "[stat_box]")
 		CHECK(result.deltas.empty());
 		CHECK(nextPage(result).buttons.at(0) == statButton("Strength", "STR", 11));
 		CHECK(fixture.stats.pendingPoints() == 3);
+	}
+}
+
+TEST_CASE("a press says what it did to the page", "[stat_box][changes]")
+{
+	Fixture fixture;
+	fixture.stats.onPlayerLevelUp(2);
+
+	SECTION("the overview turns its pages, and Level Up and Back open another list")
+	{
+		StatBoxModel box = fixture.box(4, 4);
+
+		CHECK(box.press(1).change == PageChange::Turned);  // Next
+		CHECK(box.press(2).change == PageChange::Turned);  // Back
+		CHECK(box.press(0).change == PageChange::Opened);  // Level Up, the groups
+		CHECK(box.press(2).change == PageChange::Turned);  // Next
+		CHECK(box.press(2).change == PageChange::Turned);  // Back
+		CHECK(box.press(1).change == PageChange::Opened);  // Mage
+		CHECK(box.press(2).change == PageChange::Opened);  // Back to the groups
+		CHECK(box.press(3).change == PageChange::Opened);  // Back to the overview
+	}
+
+	SECTION("a group's list turns its pages")
+	{
+		Tables tables = defaultTables();
+		tables.stats[StatId{ "INT" }].group = "Warrior";
+		Fixture crowded(tables);
+		crowded.stats.onPlayerLevelUp(2);
+		StatBoxModel box = crowded.box(4);
+		REQUIRE(box.press(0).change == PageChange::Opened);  // Level Up
+		REQUIRE(box.press(0).change == PageChange::Opened);  // Warrior
+
+		CHECK(box.press(2).change == PageChange::Turned);      // Next
+		CHECK(box.press(0).change == PageChange::PointSpent);  // stays on the second page
+		CHECK(box.press(2).change == PageChange::Turned);      // Back
+	}
+
+	SECTION("a point is spent in the list until the last one leads to the overview")
+	{
+		StatBoxModel box = fixture.box();
+		REQUIRE(box.press(0).change == PageChange::Opened);
+
+		CHECK(box.press(0).change == PageChange::PointSpent);
+		CHECK(box.press(1).change == PageChange::PointSpent);
+		CHECK(box.press(1).change == PageChange::Opened);
+	}
+
+	SECTION("a page that changed behind the box is opened")
+	{
+		StatBoxModel box = fixture.box();
+		const Page   levelUp = nextPage(box.press(0));
+		fixture.stats.onPlayerLevelUp(3);
+
+		const PressResult result = box.press(0, levelUp);
+
+		CHECK(result.error);
+		CHECK(result.change == PageChange::Opened);
+		CHECK(box.press(0, nextPage(result)).change == PageChange::PointSpent);
+	}
+
+	SECTION("the overview that a claim put in place of a list turns its pages")
+	{
+		StatBoxModel box = fixture.box(kRoomForAll, 8);
+		REQUIRE(box.press(0).change == PageChange::Opened);
+		REQUIRE(fixture.stats.claimPointAssignment("Mod:Professions"));
+
+		CHECK(box.press(0).change == PageChange::Turned);  // Next
+	}
+
+	SECTION("closing the box changes no page")
+	{
+		StatBoxModel      box = fixture.box();
+		const PressResult result = box.press(1);
+
+		CHECK(closes(result));
+		CHECK(result.change == PageChange::Unchanged);
+	}
+
+	SECTION("a button the page does not have changes nothing")
+	{
+		const PressResult result = fixture.box().press(2);
+
+		CHECK(result.error);
+		CHECK(result.change == PageChange::Unchanged);
+	}
+
+	SECTION("a point that the service does not assign changes nothing")
+	{
+		// The service does not know the player.
+		StatsService stats(tom::stats::Settings{}, fixture.boxTables, kPlayer);
+		stats.onPlayerLevelUp(2);
+		StatBoxModel box(stats, fixture.boxTables, fixture.sections, StatBoxLayout{ .maxButtons = kRoomForAll, .linesPerPage = kRoomForAllLines });
+		const Page   levelUp = nextPage(box.press(0));
+
+		const PressResult result = box.press(0);
+
+		CHECK(result.error);
+		CHECK(result.change == PageChange::Unchanged);
+		CHECK(nextPage(result) == levelUp);
+		CHECK(stats.pendingPoints() == 3);
 	}
 }
