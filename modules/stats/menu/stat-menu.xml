@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The skeleton of the stat menu's movie, in the XML format of the JPEXS
+     decompiler. build-swf.sh turns it into stat-menu.swf and compiles
+     scripts/ into it. Sizes are in twips, 1/20 of a pixel; the stage is
+     1280x720. The font is imported from the game's own gfxfontlib.swf when the
+     game loads the movie, by a path relative to Interface/trials-of-mastery/;
+     nothing of the game is in this file. -->
+<swf _xmlExportMajor="4" _xmlExportMinor="2" type="SWF" charset="UTF-8" compression="ZLIB" encrypted="false" frameCount="1" frameRate="24.0" gfx="false" hasEndTag="true" version="8">
+  <displayRect type="RECT" Xmax="25600" Xmin="0" Ymax="14400" Ymin="0" nbits="16"/>
+  <tags>
+    <item type="FileAttributesTag" actionScript3="false" brokerLocalConnection="false" brokerProductManager="false" forceWriteAsLong="false" hasMetadata="false" noCrossDomainCache="false" reservedA="false" reservedC="0" swfRelativeUrls="false" useDirectBlit="false" useGPU="false" useNetwork="false"/>
+    <item type="SetBackgroundColorTag" forceWriteAsLong="false">
+      <backgroundColor type="RGB" blue="0" green="0" red="0"/>
+    </item>
+    <item type="ImportAssets2Tag" downloadNow="1" forceWriteAsLong="true" hasDigest="0" url="../gfxfontlib.swf">
+      <tags>
+        <item>1</item>
+      </tags>
+      <names>
+        <item>$EverywhereMediumFont</item>
+      </names>
+    </item>
+    <!-- Label: a text field "field", which the script sizes and fills. -->
+    <item type="DefineEditTextTag" align="0" autoSize="false" border="false" characterID="2" fontHeight="440" fontId="1" forceWriteAsLong="true" hasFont="true" hasFontClass="false" hasLayout="true" hasMaxLength="false" hasText="false" hasTextColor="true" html="false" indent="0" leading="40" leftMargin="0" multiline="true" noSelect="true" password="false" readOnly="true" rightMargin="0" useOutlines="true" variableName="" wasStatic="false" wordWrap="false">
+      <bounds type="RECT" Xmax="4000" Xmin="0" Ymax="600" Ymin="0" nbits="13"/>
+      <textColor type="RGBA" alpha="255" blue="255" green="255" red="255"/>
+    </item>
+    <item type="DefineSpriteTag" forceWriteAsLong="true" frameCount="1" hasEndTag="true" spriteId="3">
+      <subTags>
+        <item type="PlaceObject2Tag" characterId="2" depth="1" forceWriteAsLong="false" name="field" placeFlagHasCharacter="true" placeFlagHasClipActions="false" placeFlagHasClipDepth="false" placeFlagHasColorTransform="false" placeFlagHasMatrix="true" placeFlagHasName="true" placeFlagHasRatio="false" placeFlagMove="false">
+          <matrix type="MATRIX" hasRotate="false" hasScale="false" nRotateBits="0" nScaleBits="0" nTranslateBits="0" translateX="0" translateY="0"/>
+        </item>
+        <item type="ShowFrameTag" forceWriteAsLong="false"/>
+      </subTags>
+    </item>
+    <!-- Dark and Light: a black and a white square of 100x100 pixels. -->
+    <item type="DefineShapeTag" forceWriteAsLong="true" shapeId="4">
+      <shapeBounds type="RECT" Xmax="2000" Xmin="0" Ymax="2000" Ymin="0" nbits="12"/>
+      <shapes type="SHAPEWITHSTYLE" numFillBits="1" numLineBits="0">
+        <fillStyles type="FILLSTYLEARRAY">
+          <fillStyles>
+            <item type="FILLSTYLE" fillStyleType="0">
+              <color type="RGB" blue="0" green="0" red="0"/>
+            </item>
+          </fillStyles>
+        </fillStyles>
+        <lineStyles type="LINESTYLEARRAY">
+          <lineStyles/>
+        </lineStyles>
+        <shapeRecords>
+          <item type="StyleChangeRecord" fillStyle1="1" moveBits="12" moveDeltaX="0" moveDeltaY="0" stateFillStyle0="false" stateFillStyle1="true" stateLineStyle="false" stateMoveTo="true" stateNewStyles="false"/>
+          <item type="StraightEdgeRecord" deltaX="2000" generalLineFlag="false" numBits="10" vertLineFlag="false"/>
+          <item type="StraightEdgeRecord" deltaY="2000" generalLineFlag="false" numBits="10" vertLineFlag="true"/>
+          <item type="StraightEdgeRecord" deltaX="-2000" generalLineFlag="false" numBits="10" vertLineFlag="false"/>
+          <item type="StraightEdgeRecord" deltaY="-2000" generalLineFlag="false" numBits="10" vertLineFlag="true"/>
+          <item type="EndShapeRecord"/>
+        </shapeRecords>
+      </shapes>
+    </item>
+    <item type="DefineSpriteTag" forceWriteAsLong="true" frameCount="1" hasEndTag="true" spriteId="5">
+      <subTags>
+        <item type="PlaceObject2Tag" characterId="4" depth="1" forceWriteAsLong="false" placeFlagHasCharacter="true" placeFlagHasClipActions="false" placeFlagHasClipDepth="false" placeFlagHasColorTransform="false" placeFlagHasMatrix="true" placeFlagHasName="false" placeFlagHasRatio="false" placeFlagMove="false">
+          <matrix type="MATRIX" hasRotate="false" hasScale="false" nRotateBits="0" nScaleBits="0" nTranslateBits="0" translateX="0" translateY="0"/>
+        </item>
+        <item type="ShowFrameTag" forceWriteAsLong="false"/>
+      </subTags>
+    </item>
+    <item type="DefineShapeTag" forceWriteAsLong="true" shapeId="6">
+      <shapeBounds type="RECT" Xmax="2000" Xmin="0" Ymax="2000" Ymin="0" nbits="12"/>
+      <shapes type="SHAPEWITHSTYLE" numFillBits="1" numLineBits="0">
+        <fillStyles type="FILLSTYLEARRAY">
+          <fillStyles>
+            <item type="FILLSTYLE" fillStyleType="0">
+              <color type="RGB" blue="255" green="255" red="255"/>
+            </item>
+          </fillStyles>
+        </fillStyles>
+        <lineStyles type="LINESTYLEARRAY">
+          <lineStyles/>
+        </lineStyles>
+        <shapeRecords>
+          <item type="StyleChangeRecord" fillStyle1="1" moveBits="12" moveDeltaX="0" moveDeltaY="0" stateFillStyle0="false" stateFillStyle1="true" stateLineStyle="false" stateMoveTo="true" stateNewStyles="false"/>
+          <item type="StraightEdgeRecord" deltaX="2000" generalLineFlag="false" numBits="10" vertLineFlag="false"/>
+          <item type="StraightEdgeRecord" deltaY="2000" generalLineFlag="false" numBits="10" vertLineFlag="true"/>
+          <item type="StraightEdgeRecord" deltaX="-2000" generalLineFlag="false" numBits="10" vertLineFlag="false"/>
+          <item type="StraightEdgeRecord" deltaY="-2000" generalLineFlag="false" numBits="10" vertLineFlag="true"/>
+          <item type="EndShapeRecord"/>
+        </shapeRecords>
+      </shapes>
+    </item>
+    <item type="DefineSpriteTag" forceWriteAsLong="true" frameCount="1" hasEndTag="true" spriteId="7">
+      <subTags>
+        <item type="PlaceObject2Tag" characterId="6" depth="1" forceWriteAsLong="false" placeFlagHasCharacter="true" placeFlagHasClipActions="false" placeFlagHasClipDepth="false" placeFlagHasColorTransform="false" placeFlagHasMatrix="true" placeFlagHasName="false" placeFlagHasRatio="false" placeFlagMove="false">
+          <matrix type="MATRIX" hasRotate="false" hasScale="false" nRotateBits="0" nScaleBits="0" nTranslateBits="0" translateX="0" translateY="0"/>
+        </item>
+        <item type="ShowFrameTag" forceWriteAsLong="false"/>
+      </subTags>
+    </item>
+    <item type="ExportAssetsTag" forceWriteAsLong="true">
+      <tags>
+        <item>3</item>
+        <item>5</item>
+        <item>7</item>
+      </tags>
+      <names>
+        <item>Label</item>
+        <item>Dark</item>
+        <item>Light</item>
+      </names>
+    </item>
+    <item type="DoActionTag" actionBytes="00" forceWriteAsLong="true"/>
+    <item type="ShowFrameTag" forceWriteAsLong="false"/>
+  </tags>
+</swf>

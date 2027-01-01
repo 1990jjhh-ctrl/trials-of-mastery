@@ -40,6 +40,15 @@ Linting (clang-tidy, [.clang-tidy](.clang-tidy)), after `scripts/test.sh` has co
 lib/skyrim-mod-toolchain/scripts/lint.sh build/core modules
 ```
 
+The stat menu's `.swf` is committed next to its sources in [modules/stats/menu](modules/stats/menu). After changing them, rebuild it and commit both; no other build needs this (Linux x64, with curl and unzip):
+
+```sh
+modules/stats/menu/build-swf.sh           # rebuild stat-menu.swf
+modules/stats/menu/build-swf.sh --check   # only check that it matches its sources
+```
+
+The script first downloads its tools, FFDec and a Java runtime, with [scripts/fetch-swf-tools.sh](scripts/fetch-swf-tools.sh), which checks them against the checksums in it.
+
 ## Contributing
 
 Branches, commits and pull requests: [CONTRIBUTING.md](CONTRIBUTING.md).
