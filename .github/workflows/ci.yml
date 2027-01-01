@@ -64,6 +64,16 @@ jobs:
       - name: scripts/build.sh
         run: scripts/build.sh
 
+  menu:
+    name: Stat menu (.swf matches its sources)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: modules/stats/menu/build-swf.sh --check
+        run: modules/stats/menu/build-swf.sh --check
+
   # The default c++ of ubuntu-24.04 is GCC 13, which lacks P2718R0, so this
   # job catches dangling temporaries in range-for that newer GCC hides. It runs
   # after checks: both save the vcpkg cache under the same key (it ends in the
