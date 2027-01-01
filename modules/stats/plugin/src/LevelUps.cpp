@@ -99,16 +99,17 @@ public:
 
 SkillsMenuClose g_skillsMenuClose;
 
-// The game's UI for the sink above, or nullptr and a log line. Asked before
-// the hook is written, so the hook never runs without the sink.
-RE::UI* findUi(const AddressLookup& ids)
+// Registers the sink above; false, logged, if it cannot be.
+bool registerSkillsMenuClose(const AddressLookup& ids)
 {
 	const auto  known = ids.requireWithSink(std::array{ library_ids::kUiGetSingleton });
 	auto* const ui = known ? RE::UI::GetSingleton() : nullptr;
 	if (ui == nullptr) {
 		SKSE::log::error("Level-up hook: {}", known ? "the game has no UI" : known.error());
+		return false;
 	}
-	return ui;
+	ui->AddEventSink<RE::MenuOpenCloseEvent>(&g_skillsMenuClose);
+	return true;
 }
 }
 
@@ -122,14 +123,14 @@ void installLevelUpHandling(const AddressLookup& ids)
 			thread);
 		return;
 	}
-	auto* const ui = findUi(ids);
-	if (ui == nullptr || !installLevelUpHook(ids)) {
+	// The sink first, so that the hook never runs without it. If the hook then
+	// cannot be installed, the sink finds no level-ups and does nothing.
+	if (!registerSkillsMenuClose(ids) || !installLevelUpHook(ids)) {
 		SKSE::log::error(
 			"The vanilla LevelUp menu is not replaced: level-ups keep the vanilla reward, grant no free stat points "
 			"and advance no stats this session");
 		return;
 	}
-	ui->AddEventSink<RE::MenuOpenCloseEvent>(&g_skillsMenuClose);
 	SKSE::log::info("Level-ups grant free stat points; installed on thread {}", thread);
 }
 
