@@ -67,6 +67,10 @@ struct Page
 	bool operator==(const Page&) const = default;
 };
 
+// The text of the message box that shows the page. The box has no place for a
+// heading of its own, so it is the first line.
+[[nodiscard]] std::string messageText(const Page& page);
+
 // The box is closed; the next opening starts a new StatBoxModel.
 struct Closed
 {

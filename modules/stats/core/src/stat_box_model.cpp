@@ -10,6 +10,7 @@
 #include <exception>
 #include <expected>
 #include <format>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -179,6 +180,11 @@ private:
 	std::vector<std::string> current_;  // the lines of the page being filled
 	std::vector<std::string> texts_;
 };
+}
+
+std::string messageText(const Page& page)
+{
+	return page.heading.empty() ? page.text : page.heading + '\n' + page.text;
 }
 
 StatBoxModel::StatBoxModel(StatsService& service, const Tables& tables, const StatBoxSections& sections,
