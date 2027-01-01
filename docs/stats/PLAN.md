@@ -105,7 +105,7 @@ These are the user's answers to the decisions in the first draft of this plan.
     - *User decisions:* the menu ignores a press right after a page change (2026-12-31), and the highlight stays on the stat after a point is spent (2027-01-01). The times are ours: 200 ms, and 400 ms on a button that spends a point on a page that has just appeared. Points spent one after the other in the same list have the short pause. The highlight, Escape and B are never held up.
     - *User decision (2027-01-01):* a text wider than the widest panel loses the end of its name and keeps its value ([ST-24](PRD.md#76-display)). The rest is ours: a line that another module fills in (ST-26) comes as one text, so it loses its end, a value there included, and lines do not wrap.
     - *User decision (2027-01-01):* the menu shows at most 20 lines per page, also when the INI sets more, since it does not shrink its font as the message box does.
-    - *User decision (2027-01-01):* a list with a heading shows it and the free points on one line (`Warrior (1 / 2)`, `Free points: 3`), since the largest list leaves no room for a second. Not tried.
+    - *User decision (2027-01-01):* a list with a heading shows it and the free points on one line (`Warrior (1 / 2)`, `Free points: 3`), since the largest list leaves no room for a second. Not tried in the game.
     - A group row is a button with the group's name and nothing next to it.
     - With the pages, the group rows and the INI's lines per page stay too (our choice).
     - *User decision (2026-12-31):* what stays the game's in the fallback message box, Escape and B included, is in [ST-24](PRD.md#76-display), even if that means mouse only without SkyUI. That U1's interim display does the same is ours (assumption 19).
@@ -698,6 +698,7 @@ All Phase 2 tasks are checked by `unit` tests in `tom_stats_core_tests`. Expecte
 
 #### C9f What the stat menu needs from the model (C9 amendment)
 
+- **Status:** merged ([#91](https://github.com/1990jjhh-ctrl/trials-of-mastery/pull/91), 31ad9bb; head 02f6844), 2027-01-01. The message box's text is now put together in the core (`messageText()`), so that the unit tests check it.
 - **Goal:** the model gives the menu what S11 found missing: all pages of the shown overview or list, names apart from values, and what a press did to the page. A task of its own, so that U3 and U4 change no core code.
 - **Covers:** ST-21 (the highlight after a point), ST-24 (the panel's size, long texts).
 - **Scope:** [stat_box_model.h](../../modules/stats/core/include/tom/stats/core/stat_box_model.h), [stat_box_model.cpp](../../modules/stats/core/src/stat_box_model.cpp) and [stat_box_model_test.cpp](../../modules/stats/tests/unit/stat_box_model_test.cpp); in `StatBox.cpp` only how the message box's text is put together.
@@ -1715,6 +1716,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 
 #### U3a The stat menu's `.swf` and its check in CI
 
+- **Status:** merged ([#90](https://github.com/1990jjhh-ctrl/trials-of-mastery/pull/90), a24f96c; head 37cf809), 2027-01-01. The pull request links the CI runs. The movie was looked at in a Flash emulator only, not in the game.
 - **Goal:** the menu's movie, built from sources in the repository, with the finished file next to them and a CI job that checks that they match (D11).
 - **Covers:** D11, [§8](PRD.md#8-constraints) (the menu file), ST-21 and ST-24 (layouts, sizes).
 - **Scope:** `modules/stats/menu/` (the XML file, the script, the build script and the finished `.swf`), a script that fetches the tools, a job in [ci.yml](../../.github/workflows/ci.yml), and the lines on both in [README.md](../../README.md#build-and-test) and [CONTRIBUTING.md](../../CONTRIBUTING.md#ci). No plugin code.
@@ -1725,9 +1727,9 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
     - a list can have a heading and the free points (`Warrior (1 / 2)`, `Free points: 3`). The prototype had only the points. Both go on one line (assumption 21);
     - the smallest and largest sizes are those of the S11 result, and 15 lines give 900×531 with a heading and 900×479 without.
   - The build is the prototype's `build-swf.sh`. FFDec ends with success even when it leaves out a script that it cannot compile, so the build reads the script back.
-  - **The tools, pinned:** a script downloads FFDec's `ffdec_cli_26.7.0.zip` (published SHA-256 `f9ae9be3a88d821b18ba26eec6c552ddd1e6fbb7943b9af833379d1bcbdebc20`) and a Java runtime from fixed URLs and checks each against a SHA-256 in the repository, before anything runs. CI and a developer who changes the movie use the same script. The normal build and the plugin's users need neither.
+  - **The tools, pinned:** [fetch-swf-tools.sh](../../scripts/fetch-swf-tools.sh) downloads FFDec and a Java runtime (Eclipse Temurin, our choice) from fixed URLs and checks each against the SHA-256 in it, before anything runs. CI and a developer who changes the movie use the same script. The normal build and the plugin's users need neither.
   - **The check:** a job of its own, without the cross toolchain, builds the file again and compares it byte for byte with the committed one.
-  - **Not built or tried yet:** the download script and the job. The same bytes were seen only on one machine, with OpenJDK 21.0.13.1. If another Java runtime or machine gives other bytes, the check compares the unpacked contents instead.
+  - CI and the development machine gave the same bytes, so the check does not need to compare the unpacked contents instead.
 - **Verification:**
   - CI: the job passes; on a trial commit that changes only the script, it fails; with a wrong checksum, the download script stops before it runs the tool. The pull request links the runs.
   - Two builds on the development machine and the one in CI give the same file.
@@ -1778,14 +1780,20 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
   - 15 lines on one of several pages, with the heading (900×531), and 15 lines on a single page, without it and with the text at the top (900×479, calculated in S11);
   - a list with a heading shows it and the free points (assumption 21);
   - two `showStatMenu()` in a row, before the menu opens, and one more while it is open: one menu with the first view, the others refused and logged, none of their callbacks called;
-  - after a point is spent, the highlight and the panel stay, with the keyboard and with the mouse;
+  - after a point is spent, the highlight and the panel stay, with the keyboard, with the mouse, and with the keyboard while the mouse rests on another row;
+  - an overview of so many pages that `FitPages()` gets well over 100 arguments;
   - the pause: a double click and a double Return on "Level Up", and a double click on "Back" on the second page of a list, with 0.1 s and with 0.3 s between the presses (gaps read from the log), spend no point; two clicks on "Next" 0.3 s apart both count. S11 did not reach 0.3 s;
   - every button by mouse and by keyboard, Escape on each layout; the skills menu behind does not react, and is usable afterwards;
   - the Journal key opens nothing over the menu;
   - with SkyUI, and with the vanilla files overlaid; over a CSF skill menu, as S11 found;
   - a missing file, a cut-off one and another valid movie: each is logged and calls `failed`, a message box opens from there, no crash;
   - Manual checks by the user: a real gamepad, B included; the game with SkyUI switched off; other resolutions than the bridge can set.
-- **Depends on:** U3a, C9f. S11 is done, and the user approved its result.
+- **Also here,** from the reviews of U3a (#90) and C9f (#91); how they are solved is our choice:
+  - In [DoAction.as](../../modules/stats/menu/scripts/frame_1/DoAction.as), `onPress` moves the highlight to the clicked row before it reports the press. Otherwise a click after the keys moved the highlight away leaves it on the other row.
+  - The plugin checks the focus index that it gives to `ShowPage()` and the index that `press` reports: the movie ignores a focus that the page does not have, and Return then reports -1.
+  - [.editorconfig](../../.editorconfig) gets entries for `*.as` and `*.xml`, as the files are now.
+  - A unit test that C9f lacks, in [stat_box_model_test.cpp](../../modules/stats/tests/unit/stat_box_model_test.cpp): a list opened from the second overview page, then a claim, gives the overview's `Page 2 / 2`. The core's code stays as it is.
+- **Depends on:** U3a, C9f and S11, all done; the user approved S11's result.
 
 #### U4 The stat box in the stat menu
 
@@ -1798,6 +1806,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
   - The display is chosen when the box opens, and `StatBoxLayout` gets its limits. For the menu: `maxButtons` 15, and `linesPerPage` from the INI, but at most 20 (assumption 21). For the message box: U1's.
   - If the menu cannot load, that is logged and the message box opens instead (ST-24), with U1's labels. The failure shows only when the menu opens (`failed`, U3), so after the model was built with the menu's limits; the message box then gets a new model with U1's limits (at most 10 buttons). For the rest of the session, the box opens as a message box at once (our choice). Only if neither can be used is the box off, with the points pending (D9).
   - If the game closes the menu without a press (`closed`, U3), the box is closed and the points stay pending.
+  - A level-up in the few milliseconds between "Cancel" and the menu's close opens no box, since `statMenuOpen()` is still true (from the design, not seen). Its points stay pending, so none is lost.
   - The skills menu can be told to close behind our menu, and then closes only after it. So `SkillsMenuClose` in LevelUps.cpp can come late, and can open the box again for level-ups that ran meanwhile. `StatsMenu` can also open on another thread than the menu's (CSF), so what listens to it follows assumption 15.
   - `installLevelUpHandling()` registers the skills menu's close sink before the level-up hook, as [G6a's follow-up](#g6a-failed-hook-installs-are-only-logged) asks, unless another task has changed it by then.
 - **Verification:** `in-game` plus `log`, steps in `modules/stats/tests/ingame/U4.md`: the flows of [U1.md](../../modules/stats/tests/ingame/U1.md#runs), runs 1 to 6, in the menu, among them a level-up behind the open menu, level-ups interrupted by closing the skills menu, a claim, paged lists, save and load, and the release DLL; Escape on every kind of page, with the points and the skills menu as ST-24 says; with a menu that cannot load (forced in the test build), the message box opens and a point can be spent, with SkyUI's and with the vanilla one, which C9e was not run with. An INI with more than 20 lines per page still gives pages of at most 20 in the menu, and all of them in the message box. Manual checks as in U3.
@@ -1910,8 +1919,8 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 ### Order and parallelism
 
 - Sequential path: T1.1, then C4 and C1 and C2, then C3, C5, C5a, C6, C7, C8, C7a, G1, G2, G3, G5, U1, A1, A2, A3, K1, V1. U2 is dropped for v1 (D8) and is not in the order.
-- The stat menu (D10): S11 is done. C9f follows C9e; U3a needs neither and can start at once. Then U3, then U4. Only V1 waits for them, since it tests the release. For the tasks next to them:
-  - A1 and A2 fill `StatBoxSections`, which stays as it is, so they need neither the menu nor a change for it. A1, C9e, C9f and U4 all change `StatBox.cpp`: whichever of them merges later is rebased.
+- The stat menu (D10): S11, C9e, C9f and U3a are done. U3 is next, then U4. Only V1 waits for them, since it tests the release. For the tasks next to them:
+  - A1 and A2 fill `StatBoxSections`, which stays as it is, so they need neither the menu nor a change for it. A1 and U4 both change `StatBox.cpp`: whichever merges later is rebased.
   - K1 keeps the message box and `MessageBox.h` (assumption 21).
   - G9, G10 and G11 share only the places listed below with U3 and U4 (the install list and the test hooks).
 - Parallel tracks:
