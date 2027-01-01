@@ -103,14 +103,14 @@ std::string withSection(const std::string& section)
 Button statButton(std::string_view displayName, std::string_view shortName, int value)
 {
 	return Button{ .text = std::format("{} ({}) {}", displayName, shortName, value),
-		.row = StatRow{ .button = std::string(shortName), .detail = std::format("{}: {}", displayName, value) } };
+		.row = StatRow{ .button = std::string(shortName), .detail = { std::string(displayName), std::format(": {}", value) } } };
 }
 
 // The button of a stat without a display name (Stats plan, assumption 21).
 Button statButton(std::string_view shortName, int value)
 {
 	return Button{ .text = std::format("{} {}", shortName, value),
-		.row = StatRow{ .button = std::string(shortName), .detail = std::to_string(value) } };
+		.row = StatRow{ .button = std::string(shortName), .detail = { "", std::to_string(value) } } };
 }
 
 // The core stats' buttons in registry order.
@@ -1057,25 +1057,31 @@ TEST_CASE("only a stat's button has a row for the list", "[stat_box][rows]")
 	SECTION("with a display name and a short name")
 	{
 		addEntry(tables, kLuc, "Luck", "Fortune", "FOR");
-		CHECK(rowOf() == StatRow{ .button = "FOR", .detail = "Fortune: 7" });
+		CHECK(rowOf() == StatRow{ .button = "FOR", .detail = { "Fortune", ": 7" } });
 	}
 
 	SECTION("without a short name the button has the name without the namespace")
 	{
 		addEntry(tables, kLuc, "Luck", "Fortune");
-		CHECK(rowOf() == StatRow{ .button = "LUC", .detail = "Fortune: 7" });
+		CHECK(rowOf() == StatRow{ .button = "LUC", .detail = { "Fortune", ": 7" } });
 	}
 
 	SECTION("without a display name only the value is next to the button")
 	{
 		addEntry(tables, kLuc, "Luck", std::nullopt, "FOR");
-		CHECK(rowOf() == StatRow{ .button = "FOR", .detail = "7" });
+		CHECK(rowOf() == StatRow{ .button = "FOR", .detail = { "", "7" } });
 	}
 
 	SECTION("without both")
 	{
 		addEntry(tables, kLuc, "Luck");
-		CHECK(rowOf() == StatRow{ .button = "LUC", .detail = "7" });
+		CHECK(rowOf() == StatRow{ .button = "LUC", .detail = { "", "7" } });
+	}
+
+	SECTION("a bracket or a colon in the display name belongs to the name")
+	{
+		addEntry(tables, kLuc, "Luck", "Luck (old): 3 (x)", "LUC");
+		CHECK(rowOf() == StatRow{ .button = "LUC", .detail = { "Luck (old): 3 (x)", ": 7" } });
 	}
 
 	SECTION("actions and groups have none")
@@ -1107,8 +1113,8 @@ TEST_CASE("a stat whose value cannot be read has a button and a row without it",
 
 	const Page page = nextPage(box.press(0));
 
-	CHECK(page.buttons.at(7) == Button{ .text = "Charisma (CHA)", .row = StatRow{ .button = "CHA", .detail = "Charisma" } });
-	CHECK(page.buttons.at(8) == Button{ .text = "LUC", .row = StatRow{ .button = "LUC", .detail = "" } });
+	CHECK(page.buttons.at(7) == Button{ .text = "Charisma (CHA)", .row = StatRow{ .button = "CHA", .detail = { "Charisma", "" } } });
+	CHECK(page.buttons.at(8) == Button{ .text = "LUC", .row = StatRow{ .button = "LUC", .detail = { "", "" } } });
 }
 
 TEST_CASE("Escape goes one step back", "[stat_box][pages]")

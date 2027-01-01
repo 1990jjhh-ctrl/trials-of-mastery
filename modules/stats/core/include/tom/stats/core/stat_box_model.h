@@ -24,9 +24,9 @@ namespace tom::stats
 {
 
 // A line of text. When it is too wide for the menu, the name loses its end and
-// the rest stays (ST-24), e.g. "Charisma" and " (CHA) 12 (40 / 100 XP)". A
-// group's name and a provider's line (ST-26) are all name (Stats plan,
-// assumption 21).
+// the rest stays (ST-24): "Charisma" and " (CHA) 12 (40 / 100 XP)" on the
+// overview, "Charisma" and ": 12" in a list. A group's name and a provider's
+// line (ST-26) are all name (Stats plan, assumption 21).
 struct TextLine
 {
 	std::string name;
@@ -42,7 +42,7 @@ struct TextLine
 struct StatRow
 {
 	std::string button;
-	std::string detail;
+	TextLine    detail;
 
 	bool operator==(const StatRow&) const = default;
 };

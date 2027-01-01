@@ -446,11 +446,12 @@ Button StatBoxModel::statButton(const StatId& stat) const
 	const auto name = displayName(stat);
 	const auto reading = service_.read(service_.player(), stat);
 	if (!reading) {
-		return Button{ .text = joined(label(stat)), .row = StatRow{ .button = shortName(stat), .detail = name.value_or("") } };
+		return Button{ .text = joined(label(stat)), .row = StatRow{ .button = shortName(stat), .detail = nameOnly(name.value_or("")) } };
 	}
 	const std::string value = valueText(reading->effective);
 	return Button{ .text = std::format("{} {}", joined(label(stat)), value),
-		.row = StatRow{ .button = shortName(stat), .detail = name ? std::format("{}: {}", *name, value) : value } };
+		.row = StatRow{ .button = shortName(stat),
+			.detail = TextLine{ .name = name.value_or(""), .rest = name ? ": " + value : value } } };
 }
 
 std::string StatBoxModel::groupOf(const StatId& stat) const
