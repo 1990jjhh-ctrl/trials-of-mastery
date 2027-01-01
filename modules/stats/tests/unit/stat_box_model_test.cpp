@@ -944,6 +944,71 @@ TEST_CASE("Back from Level Up returns to the overview page it was opened from", 
 	}
 }
 
+TEST_CASE("pages() gives all pages of what the box shows", "[stat_box][pages]")
+{
+	Fixture fixture;
+
+	SECTION("an overview on one page")
+	{
+		StatBoxModel box = fixture.box();
+
+		CHECK(box.pages() == std::vector<Page>{ box.page() });
+	}
+
+	SECTION("an overview on several pages, the same from each of them")
+	{
+		StatBoxModel            box = fixture.box(kRoomForAll, 4);
+		const std::vector<Page> pages = box.pages();
+		REQUIRE(pages.size() == 4);
+
+		CHECK(pages == overviewPages(box));
+		// overviewPages() has led to the last page.
+		CHECK(box.page() == pages.back());
+		CHECK(box.pages() == pages);
+	}
+
+	SECTION("a list on one page")
+	{
+		fixture.stats.onPlayerLevelUp(2);
+		StatBoxModel box = fixture.box(kRoomForAll, 4);
+		REQUIRE(std::holds_alternative<Page>(box.press(0).next));
+
+		CHECK(box.pages() == std::vector<Page>{ list("", 3, withBack(kCoreStatButtons)) });
+	}
+
+	SECTION("a list on several pages, and a group's list")
+	{
+		fixture.stats.onPlayerLevelUp(2);
+		StatBoxModel box = fixture.box(4, 4);
+		REQUIRE(std::holds_alternative<Page>(box.press(0).next));  // Level Up
+
+		const std::vector<Page> groups{ list("Level Up (1 / 2)", 3, { { "Warrior" }, { "Mage" }, { "Next" }, { "Back" } }),
+			list("Level Up (2 / 2)", 3, { { "Thief" }, { "Other" }, { "Back" } }) };
+		CHECK(box.pages() == groups);
+		REQUIRE(nextPage(box.press(2)) == groups.back());
+		CHECK(box.pages() == groups);
+
+		const Page thief = nextPage(box.press(0));
+		CHECK(box.pages() == std::vector<Page>{ thief });
+	}
+
+	SECTION("a group's list on several pages")
+	{
+		Tables tables = defaultTables();
+		tables.stats[StatId{ "INT" }].group = "Warrior";
+		Fixture crowded(tables);
+		crowded.stats.onPlayerLevelUp(2);
+		StatBoxModel box = crowded.box(4);
+		REQUIRE(std::holds_alternative<Page>(box.press(0).next));  // Level Up
+		const Page first = nextPage(box.press(0));                 // Warrior
+
+		const std::vector<Page> pages = box.pages();
+		REQUIRE(pages.size() == 2);
+		CHECK(pages[0] == first);
+		CHECK(pages[1] == nextPage(box.press(2)));
+	}
+}
+
 TEST_CASE("fewer than 2 lines per page count as 2", "[stat_box][pages]")
 {
 	Fixture      fixture;

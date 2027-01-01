@@ -230,6 +230,15 @@ Page StatBoxModel::page() const
 	return view().page;
 }
 
+std::vector<Page> StatBoxModel::pages() const
+{
+	std::vector<Page> result;
+	for (View& view : views()) {
+		result.push_back(std::move(view.page));
+	}
+	return result;
+}
+
 PressResult StatBoxModel::press(std::size_t button)
 {
 	View current = view();
@@ -278,66 +287,74 @@ StatBoxModel::Screen StatBoxModel::screen() const
 
 StatBoxModel::View StatBoxModel::view() const
 {
+	std::vector<View> all = views();
+	return std::move(all[std::min(pageOf(screen()), all.size() - 1)]);
+}
+
+std::vector<StatBoxModel::View> StatBoxModel::views() const
+{
 	switch (screen()) {
 	case Screen::LevelUp:
-		return levelUpView();
+		return levelUpViews();
 	case Screen::Group:
-		return groupView();
+		return groupViews();
 	case Screen::Stats:
 		break;
 	}
-	return statsView();
+	return statsViews();
 }
 
-StatBoxModel::View StatBoxModel::statsView() const
+std::vector<StatBoxModel::View> StatBoxModel::statsViews() const
 {
 	std::vector<std::vector<TextLine>> pages = overviewLines();
-	const std::size_t                  index = std::min(overviewPage_, pages.size() - 1);
-	View                               result;
-	if (pages.size() > 1) {
-		result.page.heading = std::format("Page {} / {}", index + 1, pages.size());
+	const bool                         levelUp = canAssign();
+	std::vector<View>                  result(pages.size());
+	for (std::size_t index = 0; index < pages.size(); ++index) {
+		View& view = result[index];
+		if (pages.size() > 1) {
+			view.page.heading = std::format("Page {} / {}", index + 1, pages.size());
+		}
+		view.page.lines = std::move(pages[index]);
+		if (levelUp) {
+			view.add(kLevelUp, Open{ .screen = Screen::LevelUp, .group = {}, .page = 0 });
+		}
+		if (index + 1 < pages.size()) {
+			view.add(kNext, Open{ .screen = Screen::Stats, .group = {}, .page = index + 1 });
+		}
+		if (index > 0) {
+			view.add(kBack, Open{ .screen = Screen::Stats, .group = {}, .page = index - 1 });
+		}
+		view.page.cancelButton = view.actions.size();
+		view.add(levelUp ? kCancel : kOk, Close{});
 	}
-	result.page.lines = std::move(pages[index]);
-	const bool levelUp = canAssign();
-	if (levelUp) {
-		result.add(kLevelUp, Open{ .screen = Screen::LevelUp, .group = {}, .page = 0 });
-	}
-	if (index + 1 < pages.size()) {
-		result.add(kNext, Open{ .screen = Screen::Stats, .group = {}, .page = index + 1 });
-	}
-	if (index > 0) {
-		result.add(kBack, Open{ .screen = Screen::Stats, .group = {}, .page = index - 1 });
-	}
-	result.page.cancelButton = result.actions.size();
-	result.add(levelUp ? kCancel : kOk, Close{});
 	return result;
 }
 
-StatBoxModel::View StatBoxModel::levelUpView() const
+std::vector<StatBoxModel::View> StatBoxModel::levelUpViews() const
 {
 	std::vector<StatId> stats = assignableStats();
 	if (stats.size() + 1 > layout_.maxButtons) {
-		return groupsView(stats);
+		return groupsViews(stats);
 	}
-	return listView(statItems(std::move(stats)), Open{ .screen = Screen::Stats, .group = {}, .page = overviewPage_ },
+	return listViews(statItems(std::move(stats)), Open{ .screen = Screen::Stats, .group = {}, .page = overviewPage_ },
 		kLevelUp, {});
 }
 
-StatBoxModel::View StatBoxModel::groupsView(const std::vector<StatId>& stats) const
+std::vector<StatBoxModel::View> StatBoxModel::groupsViews(const std::vector<StatId>& stats) const
 {
 	View items;
 	for (const std::string& group : groupsOf(stats)) {
 		items.add(group, Open{ .screen = Screen::Group, .group = group, .page = 0 });
 	}
-	return listView(std::move(items), Open{ .screen = Screen::Stats, .group = {}, .page = overviewPage_ }, kLevelUp,
+	return listViews(std::move(items), Open{ .screen = Screen::Stats, .group = {}, .page = overviewPage_ }, kLevelUp,
 		{});
 }
 
-StatBoxModel::View StatBoxModel::groupView() const
+std::vector<StatBoxModel::View> StatBoxModel::groupViews() const
 {
 	std::vector<StatId> stats = assignableStats();
 	std::erase_if(stats, [this](const StatId& stat) { return groupOf(stat) != group_; });
-	return listView(statItems(std::move(stats)), Open{ .screen = Screen::LevelUp, .group = {}, .page = levelUpPage_ },
+	return listViews(statItems(std::move(stats)), Open{ .screen = Screen::LevelUp, .group = {}, .page = levelUpPage_ },
 		group_, group_);
 }
 
@@ -351,31 +368,29 @@ StatBoxModel::View StatBoxModel::statItems(std::vector<StatId> stats) const
 	return result;
 }
 
-StatBoxModel::View StatBoxModel::listView(View items, Open back, std::string_view title,
+std::vector<StatBoxModel::View> StatBoxModel::listViews(View items, const Open& back, std::string_view title,
 	std::string_view unpagedTitle) const
 {
 	// Paged, "Back" and "Next" leave the rest of the box to the items.
 	const std::size_t n = items.actions.size();
 	const std::size_t count = n + 1 > layout_.maxButtons ? partCount(n, layout_.maxButtons - 2) : 1;
-	const std::size_t index = std::min(pageOf(screen_), count - 1);
 
-	View result;
-	result.page.layout = PageLayout::List;
-	result.page.heading = count > 1 ? partTitle(title, index, count) : std::string(unpagedTitle);
-	result.page.lines = { freePointsLine(service_.pendingPoints()) };
-	const Part shown = part(n, count, index);
-	for (std::size_t item = shown.first; item < shown.first + shown.size; ++item) {
-		result.page.buttons.push_back(std::move(items.page.buttons[item]));
-		result.actions.push_back(std::move(items.actions[item]));
+	std::vector<View> result(count);
+	for (std::size_t index = 0; index < count; ++index) {
+		View& view = result[index];
+		view.page.layout = PageLayout::List;
+		view.page.heading = count > 1 ? partTitle(title, index, count) : std::string(unpagedTitle);
+		view.page.lines = { freePointsLine(service_.pendingPoints()) };
+		const Part shown = part(n, count, index);
+		for (std::size_t item = shown.first; item < shown.first + shown.size; ++item) {
+			view.add(std::move(items.page.buttons[item]), std::move(items.actions[item]));
+		}
+		if (index + 1 < count) {
+			view.add(kNext, Open{ .screen = screen_, .group = group_, .page = index + 1 });
+		}
+		view.page.cancelButton = view.actions.size();
+		view.add(kBack, index > 0 ? Open{ .screen = screen_, .group = group_, .page = index - 1 } : back);
 	}
-	if (index + 1 < count) {
-		result.add(kNext, Open{ .screen = screen_, .group = group_, .page = index + 1 });
-	}
-	if (index > 0) {
-		back = Open{ .screen = screen_, .group = group_, .page = index - 1 };
-	}
-	result.page.cancelButton = result.actions.size();
-	result.add(kBack, std::move(back));
 	return result;
 }
 

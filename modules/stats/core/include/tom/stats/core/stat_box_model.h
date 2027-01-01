@@ -171,6 +171,10 @@ public:
 	// The page to show now.
 	[[nodiscard]] Page page() const;
 
+	// All pages of the overview or list that page() is one of, in order, so
+	// that the stat menu can give them one size (Stats plan, assumption 21).
+	[[nodiscard]] std::vector<Page> pages() const;
+
 	// Presses the button with that index on the current page.
 	[[nodiscard]] PressResult press(std::size_t button);
 
@@ -223,18 +227,21 @@ private:
 	[[nodiscard]] Screen screen() const;
 	[[nodiscard]] bool   canAssign() const;
 
+	// The page to show now.
 	[[nodiscard]] View view() const;
-	[[nodiscard]] View statsView() const;
-	[[nodiscard]] View levelUpView() const;
-	[[nodiscard]] View groupsView(const std::vector<StatId>& stats) const;
-	[[nodiscard]] View groupView() const;
+	// All pages of the current screen, at least one.
+	[[nodiscard]] std::vector<View> views() const;
+	[[nodiscard]] std::vector<View> statsViews() const;
+	[[nodiscard]] std::vector<View> levelUpViews() const;
+	[[nodiscard]] std::vector<View> groupsViews(const std::vector<StatId>& stats) const;
+	[[nodiscard]] std::vector<View> groupViews() const;
 	// One button per stat, which assigns it a point.
 	[[nodiscard]] View statItems(std::vector<StatId> stats) const;
-	// The current page of the list of items on the current screen: the page's
+	// The pages of the list of items on the current screen: each has its
 	// items, then "Next" if a page follows, then "Back", which opens back from
 	// the first page. The text names the free points; the heading is
 	// "<title> (<i> / <k>)" when the list has pages, or else unpagedTitle.
-	[[nodiscard]] View listView(View items, Open back, std::string_view title, std::string_view unpagedTitle) const;
+	[[nodiscard]] std::vector<View> listViews(View items, const Open& back, std::string_view title, std::string_view unpagedTitle) const;
 
 	// The active stats that take free points (ST-2).
 	[[nodiscard]] std::vector<StatId> assignableStats() const;
