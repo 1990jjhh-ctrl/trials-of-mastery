@@ -1024,6 +1024,17 @@ void testLogKey(const RE::ButtonEvent& button, std::uint32_t keyCode, const KeyC
 		context.messageBoxWaiting);
 }
 
+void testLogMenuMouse(const RE::MenuCursor& cursor, const RE::GFxMovieView& movie)
+{
+	const auto&   position = cursor.GetRuntimeData();
+	RE::GViewport viewport;
+	movie.GetViewport(&viewport);
+	SKSE::log::info("Test menu: the cursor is at {} {}, its screen {}x{}; the movie's viewport is {}x{} at {} {}, its mouse at {} {}",
+		position.cursorPosX, position.cursorPosY, position.screenWidthX, position.screenWidthY, viewport.width,
+		viewport.height, viewport.left, viewport.top, movie.GetVariableDouble("_root._xmouse"),
+		movie.GetVariableDouble("_root._ymouse"));
+}
+
 void testLogMenuFit(const MenuView& view, std::size_t arguments, const RE::GFxMovieView& movie)
 {
 	SKSE::log::info("Test menu: FitPages with {} pages, {} arguments: panel {}", view.all.size(), arguments,

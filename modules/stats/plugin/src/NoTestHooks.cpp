@@ -55,6 +55,8 @@ void testLogBoxUnanswered(std::string_view /*name*/) {}
 
 void testLogKey(const RE::ButtonEvent& /*button*/, std::uint32_t /*keyCode*/, const KeyContext& /*context*/) {}
 
+void testLogMenuMouse(const RE::MenuCursor& /*cursor*/, const RE::GFxMovieView& /*movie*/) {}
+
 void testLogMenuFit(const MenuView& /*view*/, std::size_t /*arguments*/, const RE::GFxMovieView& /*movie*/) {}
 
 void testLogMenuPage(const MenuView& /*view*/, const RE::GFxMovieView& /*movie*/) {}

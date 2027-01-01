@@ -22,6 +22,7 @@ class Actor;
 class ButtonEvent;
 class GFxMovieView;
 class HitData;
+class MenuCursor;
 class MessageBoxData;
 class TESObjectREFR;
 class TESObjectWEAP;
@@ -103,10 +104,12 @@ void testLogBoxUnanswered(std::string_view name);
 // in the skills menu or while a message box waits.
 void testLogKey(const RE::ButtonEvent& button, std::uint32_t keyCode, const KeyContext& context);
 
-// Log what the stat menu (StatMenu.h) does: the panel's size after FitPages()
+// Log what the stat menu (StatMenu.h) does: the mouse's place that the movie got
+// as the menu opened, next to the game's cursor; the panel's size after FitPages()
 // got this many arguments, the page on screen with the button highlighted, and a
 // press that counts, with the time since the page appeared and the mouse's place
 // on the stage of 1280x720.
+void testLogMenuMouse(const RE::MenuCursor& cursor, const RE::GFxMovieView& movie);
 void testLogMenuFit(const MenuView& view, std::size_t arguments, const RE::GFxMovieView& movie);
 void testLogMenuPage(const MenuView& view, const RE::GFxMovieView& movie);
 void testLogMenuAnswer(std::size_t button, std::chrono::milliseconds shownFor, const RE::GFxMovieView& movie);

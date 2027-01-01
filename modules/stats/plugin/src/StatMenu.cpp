@@ -45,6 +45,7 @@ constexpr std::array kMenuIds{
 	REL::ID{ 82411 },   // BSScaleformManager::FileExists()
 	REL::ID{ 402776 },  // BSInputDeviceManager::GetSingleton(), in IMenu::RefreshPlatform()
 	REL::ID{ 400446 },  // InterfaceStrings::GetSingleton(), there too
+	REL::ID{ 403551 },  // MenuCursor::GetSingleton()
 };
 
 struct Request
@@ -230,9 +231,16 @@ private:
 		}
 		request->view.change = PageChange::Opened;  // the movie has no panel yet
 		callbacks_ = std::move(request->callbacks);
+		if (usable_) {
+			placeMouse();
+		}
 		failed_ = !usable_ || !show(std::move(request->view));
 		return !failed_;
 	}
+
+	// Tells the movie where the mouse is, which the game does only once it moves:
+	// a click before that would be lost.
+	void placeMouse();
 
 	// Shows the view in place of the last one; false, logged, if that fails.
 	bool show(MenuView view)
@@ -282,6 +290,22 @@ private:
 	// When the page appeared.
 	std::chrono::steady_clock::time_point shownAt_;
 };
+
+void StatMenu::placeMouse()
+{
+	const auto* const cursor = RE::MenuCursor::GetSingleton();
+	if (cursor == nullptr) {
+		return;
+	}
+	// The game passes a movement on with the same numbers (52243, 82703).
+	const auto& position = cursor->GetRuntimeData();
+	uiMovie->NotifyMouseState(position.cursorPosX, position.cursorPosY, 0);
+	// The movie takes the position over only as it advances (83913). Before the
+	// first page, so that the page sees a mouse that rests, and the highlight
+	// stays on the first button.
+	uiMovie->Advance(0.0F);
+	testLogMenuMouse(*cursor, *uiMovie);
+}
 
 bool StatMenu::showInMovie(MenuView view)
 {
