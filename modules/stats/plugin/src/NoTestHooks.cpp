@@ -65,7 +65,7 @@ void testLogMenuAnswer(std::size_t /*button*/, std::chrono::milliseconds /*shown
 	const RE::GFxMovieView& /*movie*/)
 {}
 
-void testRegisterStatMenu() {}
+void testRegisterMenuKeys() {}
 
 std::size_t testMaxButtons(std::size_t asked)
 {

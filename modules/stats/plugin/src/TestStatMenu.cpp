@@ -1,7 +1,6 @@
-// The test boxes of testRegisterStatMenu() (TestHooks.h), built only with
+// The test boxes of testRegisterMenuKeys() (TestHooks.h), built only with
 // TOM_STATS_TEST_HOOKS.
 
-#include "HookSites.h"
 #include "MessageBox.h"
 #include "StatMenu.h"
 #include "TestHooks.h"
@@ -360,11 +359,8 @@ private:
 TestMenuSinks g_sinks;
 }
 
-void testRegisterStatMenu()
+void testRegisterMenuKeys()
 {
-	if (const auto ready = registerStatMenu(AddressLookup{}); !ready) {
-		SKSE::log::error("Test menu: the stat menu is not registered: {}", ready.error());
-	}
 	RE::UI::GetSingleton()->AddEventSink<RE::MenuOpenCloseEvent>(&g_sinks);
 	RE::BSInputDeviceManager::GetSingleton()->AddEventSink<RE::InputEvent*>(&g_sinks);
 	SKSE::log::info("Test menu: the keys 1 to {}, U, N and H work in the skills menu and the stat menu", kTestBoxes);

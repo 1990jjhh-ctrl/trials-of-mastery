@@ -83,7 +83,7 @@ void onDataLoaded()
 	install("Breath duration", installBreathDuration, ids);
 	install("Fall damage", installFallDamage, ids);
 	testRegisterCsfCommands();
-	testRegisterStatMenu();
+	testRegisterMenuKeys();
 }
 
 void handle(const Messaging::Message& message)
