@@ -159,6 +159,7 @@ function addButton(text, x, y)
 	};
 	clip.onPress = function()
 	{
+		setFocus(this.index);
 		notify("press", this.index);
 	};
 	buttons.push(clip);
