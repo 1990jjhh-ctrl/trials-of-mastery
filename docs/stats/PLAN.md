@@ -1738,6 +1738,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 
 #### U3 Stat menu
 
+- **Status:** merged ([#93](https://github.com/1990jjhh-ctrl/trials-of-mastery/pull/93), 7e1c219; head c9f086e), 2027-01-02. The results are in [U3.md](../../modules/stats/tests/ingame/U3.md#observed). Still open for the user: its [manual checks](../../modules/stats/tests/ingame/U3.md#manual-checks).
 - **Goal:** the plugin can show a `Page` (C9e, C9f) in a menu of its own, with the movie of U3a, the way S11 found and the user approved.
 - **Covers:** ST-21 and ST-24 (layouts, input), D10.
 - **Scope:** new files in `modules/stats/plugin/src/` (`StatMenu.h`, `StatMenu.cpp`), the install line, a test command in the test build, and fixes to the movie that the game shows to be needed. `StatBox.cpp` stays as it is.
@@ -1768,7 +1769,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 
   - **Taken from the prototype** ([S11 result](#s11-result)): the depth, the context and the flags, a creator that never returns `nullptr`, setting `modal` again, and the own `AdvanceMovie`.
   - `checkStatMenu()` checks the Address Library IDs that the menu's library calls need; the prototype does not.
-  - **A file that cannot be used:** the game loads the movie only after `showStatMenu()` has returned, so its return value cannot report it. The menu asks for `ShowPage`; if that is missing, it logs why, answers `kShow` with `kIgnore` and calls `failed`. That a message box can open from there is not tried. If it cannot, the plugin loads the movie once beforehand (not tried either).
+  - **A file that cannot be used:** the game loads the movie only after `showStatMenu()` has returned, so its return value cannot report it. The menu asks for `ShowPage`; if that is missing, it logs why, answers `kShow` with `kIgnore` and calls `failed`. A message box can open from there ([U3.md, runs 4 to 6](../../modules/stats/tests/ingame/U3.md#runs-1)).
   - `pressed` may show the next view, which takes the place of the last one without the menu closing in between. If it shows none, the menu closes.
   - **Open from the request on:** `showStatMenu()` only queues the request, and the menu opens later. `statMenuOpen()` is true from the call on, so that nothing opens a second box in between. It turns false before `closed` or `failed` is called, and after a press that shows no next view, once the menu has closed. While it is true, a `showStatMenu()` from anywhere but `pressed` is refused and logged, and the open menu stays as it is.
   - **`PageChange`:** `Opened` and `Turned` measure the panel from `all` and put the highlight on the first button. `PointSpent` and `Unchanged` keep both the panel and the highlight, so neither changes under the cursor.
@@ -1811,7 +1812,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
   - `installLevelUpHandling()` registers the skills menu's close sink before the level-up hook, as [G6a's follow-up](#g6a-failed-hook-installs-are-only-logged) asks, unless another task has changed it by then.
 - **Verification:** `in-game` plus `log`, steps in `modules/stats/tests/ingame/U4.md`: the flows of [U1.md](../../modules/stats/tests/ingame/U1.md#runs), runs 1 to 6, in the menu, among them a level-up behind the open menu, level-ups interrupted by closing the skills menu, a claim, paged lists, save and load, and the release DLL; Escape on every kind of page, with the points and the skills menu as ST-24 says; with a menu that cannot load (forced in the test build), the message box opens and a point can be spent, with SkyUI's and with the vanilla one, which C9e was not run with. An INI with more than 20 lines per page still gives pages of at most 20 in the menu, and all of them in the message box. Manual checks as in U3.
 - **Also here,** from the verification of C9e (PR #88): [U1.md](../../modules/stats/tests/ingame/U1.md#runs-with-c9e) says "Every step as required" for run 1 with C9e; add that the step with the R key was seen in the log only.
-- **Depends on:** U3, C9f.
+- **Depends on:** U3 and C9f, both done.
 
 ### Phase 6: API
 
@@ -1919,7 +1920,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 ### Order and parallelism
 
 - Sequential path: T1.1, then C4 and C1 and C2, then C3, C5, C5a, C6, C7, C8, C7a, G1, G2, G3, G5, U1, A1, A2, A3, K1, V1. U2 is dropped for v1 (D8) and is not in the order.
-- The stat menu (D10): S11, C9e, C9f and U3a are done. U3 is next, then U4. Only V1 waits for them, since it tests the release. For the tasks next to them:
+- The stat menu (D10): S11, C9e, C9f, U3a and U3 are done. U4 is next. Only V1 waits for it, since it tests the release. For the tasks next to it:
   - A1 and A2 fill `StatBoxSections`, which stays as it is, so they need neither the menu nor a change for it. A1 and U4 both change `StatBox.cpp`: whichever merges later is rebased.
   - K1 keeps the message box and `MessageBox.h` (assumption 21).
   - G9, G10 and G11 share only the places listed below with U3 and U4 (the install list and the test hooks).
