@@ -1760,7 +1760,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
       std::function<void()>                   closed;  // it went away without a press
   };
 
-  [[nodiscard]] std::expected<void, std::string> checkStatMenu(const AddressLookup& ids);
+  [[nodiscard]] std::expected<void, std::string> registerStatMenu(const AddressLookup& ids);
   // False if it refuses the view; then it calls none of the callbacks.
   [[nodiscard]] bool showStatMenu(MenuView view, MenuCallbacks callbacks);
   // From the showStatMenu() that opens the menu until it has closed or failed.
@@ -1768,7 +1768,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
   ```
 
   - **Taken from the prototype** ([S11 result](#s11-result)): the depth, the context and the flags, a creator that never returns `nullptr`, setting `modal` again, and the own `AdvanceMovie`.
-  - `checkStatMenu()` checks the Address Library IDs that the menu's library calls need; the prototype does not.
+  - `registerStatMenu()` checks the Address Library IDs that the menu's library calls need, which the prototype does not, and registers the menu only if all are there.
   - **A file that cannot be used:** the game loads the movie only after `showStatMenu()` has returned, so its return value cannot report it. The menu asks for `ShowPage`; if that is missing, it logs why, answers `kShow` with `kIgnore` and calls `failed`. A message box can open from there ([U3.md, runs 4 to 6](../../modules/stats/tests/ingame/U3.md#runs-1)).
   - `pressed` may show the next view, which takes the place of the last one without the menu closing in between. If it shows none, the menu closes.
   - **Open from the request on:** `showStatMenu()` only queues the request, and the menu opens later. `statMenuOpen()` is true from the call on, so that nothing opens a second box in between. It turns false before `closed` or `failed` is called, and after a press that shows no next view, once the menu has closed. While it is true, a `showStatMenu()` from anywhere but `pressed` is refused and logged, and the open menu stays as it is.
