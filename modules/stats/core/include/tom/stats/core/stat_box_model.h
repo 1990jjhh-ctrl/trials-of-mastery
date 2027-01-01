@@ -23,6 +23,18 @@
 namespace tom::stats
 {
 
+// A line of text. When it is too wide for the menu, the name loses its end and
+// the rest stays (ST-24): "Charisma" and " (CHA) 12 (40 / 100 XP)" on the
+// overview, "Charisma" and ": 12" in a list. A group's name and a provider's
+// line (ST-26) are all name (Stats plan, assumption 21).
+struct TextLine
+{
+	std::string name;
+	std::string rest;
+
+	bool operator==(const TextLine&) const = default;
+};
+
 // A stat's row in a list of the stat menu (ST-21): its short name on the
 // button and its full name and value next to it, e.g. "CHA" and
 // "Charisma: 12". A stat without a display name has only the value there
@@ -30,7 +42,7 @@ namespace tom::stats
 struct StatRow
 {
 	std::string button;
-	std::string detail;
+	TextLine    detail;
 
 	bool operator==(const StatRow&) const = default;
 };
@@ -55,9 +67,9 @@ struct Page
 	PageLayout layout = PageLayout::Columns;
 	// E.g. "Page 2 / 3" or "Warrior (1 / 2)", or empty. It does not count
 	// toward the lines per page (Stats plan, assumption 21).
-	std::string         heading;
-	std::string         text;  // the sections, or "Free points: 3"
-	std::vector<Button> buttons;
+	std::string           heading;
+	std::vector<TextLine> lines;  // the sections, or "Free points: 3"
+	std::vector<Button>   buttons;
 	// The index of the button that Escape and the gamepad's B press (ST-24):
 	// "Back" in a list, "Cancel" or "OK" on the overview. The message box
 	// does not use it; there the game picks the button (Stats plan,
@@ -67,15 +79,30 @@ struct Page
 	bool operator==(const Page&) const = default;
 };
 
+// The text of the message box that shows the page. The box has no place for a
+// heading of its own, so it is the first line.
+[[nodiscard]] std::string messageText(const Page& page);
+
 // The box is closed; the next opening starts a new StatBoxModel.
 struct Closed
 {
 	bool operator==(const Closed&) const = default;
 };
 
+// What a press did to the page shown, for the menu's highlight (ST-21) and its
+// pause after a page change (ST-24; Stats plan, assumption 21).
+enum class PageChange
+{
+	Opened,      // another overview or list, or a page that changed by itself
+	Turned,      // another page of the same one
+	PointSpent,  // the same page of the same list, with a point less
+	Unchanged,   // the press did nothing, or it closed the box
+};
+
 struct PressResult
 {
 	std::variant<Page, Closed> next;
+	PageChange                 change = PageChange::Unchanged;
 	// The AvDeltas of the free point the press assigned, if it assigned one
 	// (ST-10); the game layer applies them to the player.
 	std::vector<AvDelta> deltas;
@@ -92,8 +119,9 @@ struct StatBoxLayout
 	// the most an overview page needs: "Level Up", "Next", "Back", "Cancel".
 	std::size_t maxButtons = 0;
 	// The most lines of text one message box shows, the INI's LinesPerPage
-	// (ST-24, Settings::statBoxLinesPerPage). The model raises it to 2, a
-	// group name and one line.
+	// (ST-24, Settings::statBoxLinesPerPage). A page's heading does not count
+	// (Stats plan, assumption 21). The model raises it to 2, a group name and
+	// one line.
 	std::size_t linesPerPage = 0;
 };
 
@@ -113,9 +141,9 @@ struct StatBoxLayout
 // many whole sections, in order, as fit; a section longer than a page gets
 // pages of its own, as few as it needs, with its lines spread evenly, each
 // headed "<group> (<i> / <k>)". Each of several pages has the heading
-// "Page <i> / <k>" (Stats plan, assumption 21). Every page closes with "OK", or offers
-// "Level Up" and "Cancel" while free points are pending and no module has
-// claimed point assignment (ST-21, ST-22). A page with a following one has
+// "Page <i> / <k>" (Stats plan, assumption 21). Every page closes with "OK",
+// or offers "Level Up" and "Cancel" while free points are pending and no module
+// has claimed point assignment (ST-21, ST-22). A page with a following one has
 // "Next", and from the second page on, "Back" leads to the previous one. The
 // buttons come in the order "Level Up", "Next", "Back", then "Cancel" or "OK"
 // (Stats plan, assumption 21). "Cancel" closes the box and leaves the points
@@ -153,6 +181,10 @@ public:
 
 	// The page to show now.
 	[[nodiscard]] Page page() const;
+
+	// All pages of the overview or list that page() is one of, in order, so
+	// that the stat menu can give them one size (Stats plan, assumption 21).
+	[[nodiscard]] std::vector<Page> pages() const;
 
 	// Presses the button with that index on the current page.
 	[[nodiscard]] PressResult press(std::size_t button);
@@ -206,34 +238,38 @@ private:
 	[[nodiscard]] Screen screen() const;
 	[[nodiscard]] bool   canAssign() const;
 
+	// The page to show now.
 	[[nodiscard]] View view() const;
-	[[nodiscard]] View statsView() const;
-	[[nodiscard]] View levelUpView() const;
-	[[nodiscard]] View groupsView(const std::vector<StatId>& stats) const;
-	[[nodiscard]] View groupView() const;
+	// All pages of the current screen, at least one.
+	[[nodiscard]] std::vector<View> views() const;
+	[[nodiscard]] std::vector<View> statsViews() const;
+	[[nodiscard]] std::vector<View> levelUpViews() const;
+	[[nodiscard]] std::vector<View> groupsViews(const std::vector<StatId>& stats) const;
+	[[nodiscard]] std::vector<View> groupViews() const;
 	// One button per stat, which assigns it a point.
 	[[nodiscard]] View statItems(std::vector<StatId> stats) const;
-	// The current page of the list of items on the current screen: the page's
+	// The pages of the list of items on the current screen: each has its
 	// items, then "Next" if a page follows, then "Back", which opens back from
 	// the first page. The text names the free points; the heading is
 	// "<title> (<i> / <k>)" when the list has pages, or else unpagedTitle.
-	[[nodiscard]] View listView(View items, Open back, std::string_view title, std::string_view unpagedTitle) const;
+	[[nodiscard]] std::vector<View> listViews(View items, const Open& back, std::string_view title, std::string_view unpagedTitle) const;
 
 	// The active stats that take free points (ST-2).
 	[[nodiscard]] std::vector<StatId> assignableStats() const;
 
-	// The texts of the overview pages: the sections of the active stats.
-	[[nodiscard]] std::vector<std::string> overviewTexts() const;
+	// The lines of each overview page: the sections of the active stats.
+	[[nodiscard]] std::vector<std::vector<TextLine>> overviewLines() const;
 	// The provider's lines of the group, or the lines of its stats among
 	// stats.
-	[[nodiscard]] std::vector<std::string> sectionLines(const std::string& group, const std::vector<StatId>& stats) const;
+	[[nodiscard]] std::vector<TextLine> sectionLines(const std::string& group, const std::vector<StatId>& stats) const;
 
 	// The short name, or the name without the namespace (ST-24).
 	[[nodiscard]] std::string shortName(const StatId& stat) const;
 	// The display name, if the stats table has one.
 	[[nodiscard]] std::optional<std::string> displayName(const StatId& stat) const;
-	// "<display name> (<short name>)", or the short name alone (ST-24).
-	[[nodiscard]] std::string label(const StatId& stat) const;
+	// "<display name> (<short name>)", or the short name alone (ST-24). The
+	// bracket is the rest of the line.
+	[[nodiscard]] TextLine label(const StatId& stat) const;
 	// The label and the effective value, and the same as a row; without the
 	// value when the player has none to read.
 	[[nodiscard]] Button statButton(const StatId& stat) const;

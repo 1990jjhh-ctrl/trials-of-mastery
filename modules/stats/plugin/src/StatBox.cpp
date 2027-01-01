@@ -97,13 +97,6 @@ void answer(std::shared_ptr<OpenBox> box, std::size_t button)
 	SKSE::log::info("Stat box: closed, {} free points pending", answered->pending);
 }
 
-// The message box has no place for a heading of its own, so it is the first
-// line of the text.
-std::string messageText(const Page& page)
-{
-	return page.heading.empty() ? page.text : page.heading + '\n' + page.text;
-}
-
 void showPage(std::shared_ptr<OpenBox> box, const Page& page)
 {
 	MessageBox message{ .name = kBoxName, .text = messageText(page), .buttons = {} };
