@@ -105,7 +105,7 @@ These are the user's answers to the decisions in the first draft of this plan.
     - *User decisions:* the menu ignores a press right after a page change (2026-12-31), and the highlight stays on the stat after a point is spent (2027-01-01). The times are ours: 200 ms, and 400 ms on a button that spends a point on a page that has just appeared. Points spent one after the other in the same list have the short pause. The highlight, Escape and B are never held up.
     - *User decision (2027-01-01):* a text wider than the widest panel loses the end of its name and keeps its value ([ST-24](PRD.md#76-display)). The rest is ours: a line that another module fills in (ST-26) comes as one text, so it loses its end, a value there included, and lines do not wrap.
     - *User decision (2027-01-01):* the menu shows at most 20 lines per page, also when the INI sets more, since it does not shrink its font as the message box does.
-    - *User decision (2027-01-01):* a list with a heading shows it and the free points on one line (`Warrior (1 / 2)`, `Free points: 3`), since the largest list leaves no room for a second. Not tried.
+    - *User decision (2027-01-01):* a list with a heading shows it and the free points on one line (`Warrior (1 / 2)`, `Free points: 3`), since the largest list leaves no room for a second. Not tried in the game.
     - A group row is a button with the group's name and nothing next to it.
     - With the pages, the group rows and the INI's lines per page stay too (our choice).
     - *User decision (2026-12-31):* what stays the game's in the fallback message box, Escape and B included, is in [ST-24](PRD.md#76-display), even if that means mouse only without SkyUI. That U1's interim display does the same is ours (assumption 19).
@@ -1715,6 +1715,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 
 #### U3a The stat menu's `.swf` and its check in CI
 
+- **Status:** merged ([#90](https://github.com/1990jjhh-ctrl/trials-of-mastery/pull/90), a24f96c; head 37cf809), 2027-01-01. The pull request links the CI runs. The movie was looked at in a Flash emulator only, not in the game.
 - **Goal:** the menu's movie, built from sources in the repository, with the finished file next to them and a CI job that checks that they match (D11).
 - **Covers:** D11, [§8](PRD.md#8-constraints) (the menu file), ST-21 and ST-24 (layouts, sizes).
 - **Scope:** `modules/stats/menu/` (the XML file, the script, the build script and the finished `.swf`), a script that fetches the tools, a job in [ci.yml](../../.github/workflows/ci.yml), and the lines on both in [README.md](../../README.md#build-and-test) and [CONTRIBUTING.md](../../CONTRIBUTING.md#ci). No plugin code.
@@ -1725,9 +1726,9 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
     - a list can have a heading and the free points (`Warrior (1 / 2)`, `Free points: 3`). The prototype had only the points. Both go on one line (assumption 21);
     - the smallest and largest sizes are those of the S11 result, and 15 lines give 900×531 with a heading and 900×479 without.
   - The build is the prototype's `build-swf.sh`. FFDec ends with success even when it leaves out a script that it cannot compile, so the build reads the script back.
-  - **The tools, pinned:** a script downloads FFDec's `ffdec_cli_26.7.0.zip` (published SHA-256 `f9ae9be3a88d821b18ba26eec6c552ddd1e6fbb7943b9af833379d1bcbdebc20`) and a Java runtime from fixed URLs and checks each against a SHA-256 in the repository, before anything runs. CI and a developer who changes the movie use the same script. The normal build and the plugin's users need neither.
+  - **The tools, pinned:** [fetch-swf-tools.sh](../../scripts/fetch-swf-tools.sh) downloads FFDec and a Java runtime (Eclipse Temurin, our choice) from fixed URLs and checks each against the SHA-256 in it, before anything runs. CI and a developer who changes the movie use the same script. The normal build and the plugin's users need neither.
   - **The check:** a job of its own, without the cross toolchain, builds the file again and compares it byte for byte with the committed one.
-  - **Not built or tried yet:** the download script and the job. The same bytes were seen only on one machine, with OpenJDK 21.0.13.1. If another Java runtime or machine gives other bytes, the check compares the unpacked contents instead.
+  - CI and the development machine gave the same bytes, so the check does not need to compare the unpacked contents instead.
 - **Verification:**
   - CI: the job passes; on a trial commit that changes only the script, it fails; with a wrong checksum, the download script stops before it runs the tool. The pull request links the runs.
   - Two builds on the development machine and the one in CI give the same file.
@@ -1910,7 +1911,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 ### Order and parallelism
 
 - Sequential path: T1.1, then C4 and C1 and C2, then C3, C5, C5a, C6, C7, C8, C7a, G1, G2, G3, G5, U1, A1, A2, A3, K1, V1. U2 is dropped for v1 (D8) and is not in the order.
-- The stat menu (D10): S11 is done. C9f follows C9e; U3a needs neither and can start at once. Then U3, then U4. Only V1 waits for them, since it tests the release. For the tasks next to them:
+- The stat menu (D10): S11 is done. C9f follows C9e. U3a is done. Then U3, then U4. Only V1 waits for them, since it tests the release. For the tasks next to them:
   - A1 and A2 fill `StatBoxSections`, which stays as it is, so they need neither the menu nor a change for it. A1, C9e, C9f and U4 all change `StatBox.cpp`: whichever of them merges later is rebased.
   - K1 keeps the message box and `MessageBox.h` (assumption 21).
   - G9, G10 and G11 share only the places listed below with U3 and U4 (the install list and the test hooks).
