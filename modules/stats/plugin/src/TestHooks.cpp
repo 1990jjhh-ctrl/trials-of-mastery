@@ -829,6 +829,22 @@ std::string panelText(const RE::GFxMovieView& movie)
 		movie.GetVariableDouble("_root.panelSize.height"));
 }
 
+// The lines of the page, then what its rows show next to their buttons.
+std::string menuTexts(const Page& page)
+{
+	std::string text;
+	const auto  add = [&](const TextLine& line) {
+		text += std::format("{}{}{}", text.empty() ? "" : " | ", line.name, line.rest);
+	};
+	std::ranges::for_each(page.lines, add);
+	for (const auto& button : page.buttons) {
+		if (button.row) {
+			add(button.row->detail);
+		}
+	}
+	return text;
+}
+
 std::string_view changeText(PageChange change)
 {
 	switch (change) {
@@ -1057,6 +1073,7 @@ void testLogMenuPage(const MenuView& view, const RE::GFxMovieView& movie)
 	SKSE::log::info("Test menu: {} \"{}\" ({}), {} lines, buttons {}; highlight on {}, panel {}, on thread {}",
 		page.layout == PageLayout::List ? "list" : "overview", page.heading, changeText(view.change), page.lines.size(),
 		buttons, movie.GetVariableDouble("_root.focused"), panelText(movie), REX::W32::GetCurrentThreadId());
+	SKSE::log::info("Test menu: its texts: {}", menuTexts(page));
 }
 
 void testLogMenuAnswer(std::size_t button, std::chrono::milliseconds shownFor, const RE::GFxMovieView& movie)
