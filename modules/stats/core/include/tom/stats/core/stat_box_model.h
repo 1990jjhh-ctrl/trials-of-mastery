@@ -92,8 +92,9 @@ struct StatBoxLayout
 	// the most an overview page needs: "Level Up", "Next", "Back", "Cancel".
 	std::size_t maxButtons = 0;
 	// The most lines of text one message box shows, the INI's LinesPerPage
-	// (ST-24, Settings::statBoxLinesPerPage). The model raises it to 2, a
-	// group name and one line.
+	// (ST-24, Settings::statBoxLinesPerPage). A page's heading does not count
+	// (Stats plan, assumption 21). The model raises it to 2, a group name and
+	// one line.
 	std::size_t linesPerPage = 0;
 };
 
@@ -113,9 +114,9 @@ struct StatBoxLayout
 // many whole sections, in order, as fit; a section longer than a page gets
 // pages of its own, as few as it needs, with its lines spread evenly, each
 // headed "<group> (<i> / <k>)". Each of several pages has the heading
-// "Page <i> / <k>" (Stats plan, assumption 21). Every page closes with "OK", or offers
-// "Level Up" and "Cancel" while free points are pending and no module has
-// claimed point assignment (ST-21, ST-22). A page with a following one has
+// "Page <i> / <k>" (Stats plan, assumption 21). Every page closes with "OK",
+// or offers "Level Up" and "Cancel" while free points are pending and no module
+// has claimed point assignment (ST-21, ST-22). A page with a following one has
 // "Next", and from the second page on, "Back" leads to the previous one. The
 // buttons come in the order "Level Up", "Next", "Back", then "Cancel" or "OK"
 // (Stats plan, assumption 21). "Cancel" closes the box and leaves the points
