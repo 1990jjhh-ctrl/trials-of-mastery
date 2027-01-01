@@ -698,6 +698,7 @@ All Phase 2 tasks are checked by `unit` tests in `tom_stats_core_tests`. Expecte
 
 #### C9f What the stat menu needs from the model (C9 amendment)
 
+- **Status:** merged ([#91](https://github.com/1990jjhh-ctrl/trials-of-mastery/pull/91), 31ad9bb; head 02f6844), 2027-01-01. The message box's text is now put together in the core (`messageText()`), so that the unit tests check it.
 - **Goal:** the model gives the menu what S11 found missing: all pages of the shown overview or list, names apart from values, and what a press did to the page. A task of its own, so that U3 and U4 change no core code.
 - **Covers:** ST-21 (the highlight after a point), ST-24 (the panel's size, long texts).
 - **Scope:** [stat_box_model.h](../../modules/stats/core/include/tom/stats/core/stat_box_model.h), [stat_box_model.cpp](../../modules/stats/core/src/stat_box_model.cpp) and [stat_box_model_test.cpp](../../modules/stats/tests/unit/stat_box_model_test.cpp); in `StatBox.cpp` only how the message box's text is put together.
@@ -1786,7 +1787,7 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
   - with SkyUI, and with the vanilla files overlaid; over a CSF skill menu, as S11 found;
   - a missing file, a cut-off one and another valid movie: each is logged and calls `failed`, a message box opens from there, no crash;
   - Manual checks by the user: a real gamepad, B included; the game with SkyUI switched off; other resolutions than the bridge can set.
-- **Depends on:** U3a, C9f. S11 is done, and the user approved its result.
+- **Depends on:** U3a, C9f and S11, all done; the user approved S11's result.
 
 #### U4 The stat box in the stat menu
 
@@ -1911,8 +1912,8 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
 ### Order and parallelism
 
 - Sequential path: T1.1, then C4 and C1 and C2, then C3, C5, C5a, C6, C7, C8, C7a, G1, G2, G3, G5, U1, A1, A2, A3, K1, V1. U2 is dropped for v1 (D8) and is not in the order.
-- The stat menu (D10): S11 is done. C9f follows C9e. U3a is done. Then U3, then U4. Only V1 waits for them, since it tests the release. For the tasks next to them:
-  - A1 and A2 fill `StatBoxSections`, which stays as it is, so they need neither the menu nor a change for it. A1, C9e, C9f and U4 all change `StatBox.cpp`: whichever of them merges later is rebased.
+- The stat menu (D10): S11, C9e, C9f and U3a are done. U3 is next, then U4. Only V1 waits for them, since it tests the release. For the tasks next to them:
+  - A1 and A2 fill `StatBoxSections`, which stays as it is, so they need neither the menu nor a change for it. A1 and U4 both change `StatBox.cpp`: whichever merges later is rebased.
   - K1 keeps the message box and `MessageBox.h` (assumption 21).
   - G9, G10 and G11 share only the places listed below with U3 and U4 (the install list and the test hooks).
 - Parallel tracks:
