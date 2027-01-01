@@ -74,9 +74,20 @@ void appendOnce(std::vector<std::string>& groups, const std::string& group)
 	}
 }
 
-[[nodiscard]] std::string freePointsText(std::int32_t points)
+[[nodiscard]] TextLine freePointsLine(std::int32_t points)
 {
-	return std::format("Free points: {}", points);
+	return TextLine{ .name = "Free points", .rest = std::format(": {}", points) };
+}
+
+// A line that loses its end when it is too wide.
+[[nodiscard]] TextLine nameOnly(std::string_view text)
+{
+	return TextLine{ .name = std::string(text), .rest = {} };
+}
+
+[[nodiscard]] std::string joined(const TextLine& line)
+{
+	return line.name + line.rest;
 }
 
 // The number of parts of at most perPart items each that n items need.
@@ -118,7 +129,7 @@ public:
 
 	// Adds the section to the current page, or starts a new page when it does
 	// not fit there. A section longer than a page gets pages of its own.
-	void add(std::string_view group, const std::vector<std::string>& lines)
+	void add(std::string_view group, const std::vector<TextLine>& lines)
 	{
 		if (lines.size() + 1 > linesPerPage_) {
 			endPage();
@@ -131,30 +142,30 @@ public:
 		if (!current_.empty()) {
 			current_.emplace_back();
 		}
-		current_.emplace_back(group);
+		current_.push_back(nameOnly(group));
 		current_.insert(current_.end(), lines.begin(), lines.end());
 	}
 
-	// The text of each page, once the last section is added; one empty page
+	// The lines of each page, once the last section is added; one empty page
 	// without sections.
-	[[nodiscard]] std::vector<std::string> texts()
+	[[nodiscard]] std::vector<std::vector<TextLine>> pages()
 	{
 		endPage();
-		if (texts_.empty()) {
-			texts_.emplace_back();
+		if (pages_.empty()) {
+			pages_.emplace_back();
 		}
-		return std::move(texts_);
+		return std::move(pages_);
 	}
 
 private:
 	// The section's lines spread evenly over as few pages as hold them under
 	// the group name and its part.
-	void split(std::string_view group, const std::vector<std::string>& lines)
+	void split(std::string_view group, const std::vector<TextLine>& lines)
 	{
 		const std::size_t count = partCount(lines.size(), linesPerPage_ - 1);
 		for (std::size_t index = 0; index < count; ++index) {
 			const Part shown = part(lines.size(), count, index);
-			current_.push_back(partTitle(group, index, count));
+			current_.push_back(nameOnly(partTitle(group, index, count)));
 			const auto first = lines.begin() + static_cast<std::ptrdiff_t>(shown.first);
 			current_.insert(current_.end(), first, first + static_cast<std::ptrdiff_t>(shown.size));
 			endPage();
@@ -166,25 +177,30 @@ private:
 		if (current_.empty()) {
 			return;
 		}
-		std::string text;
-		for (const std::string& line : current_) {
-			text += line;
-			text += '\n';
-		}
-		text.pop_back();
-		texts_.push_back(std::move(text));
+		pages_.push_back(std::move(current_));
 		current_.clear();
 	}
 
-	std::size_t              linesPerPage_;
-	std::vector<std::string> current_;  // the lines of the page being filled
-	std::vector<std::string> texts_;
+	std::size_t                        linesPerPage_;
+	std::vector<TextLine>              current_;  // the lines of the page being filled
+	std::vector<std::vector<TextLine>> pages_;
 };
 }
 
 std::string messageText(const Page& page)
 {
-	return page.heading.empty() ? page.text : page.heading + '\n' + page.text;
+	std::string text;
+	if (!page.heading.empty()) {
+		text = page.heading + '\n';
+	}
+	for (const TextLine& line : page.lines) {
+		text += joined(line);
+		text += '\n';
+	}
+	if (!page.lines.empty()) {
+		text.pop_back();
+	}
+	return text;
 }
 
 StatBoxModel::StatBoxModel(StatsService& service, const Tables& tables, const StatBoxSections& sections,
@@ -275,18 +291,18 @@ StatBoxModel::View StatBoxModel::view() const
 
 StatBoxModel::View StatBoxModel::statsView() const
 {
-	std::vector<std::string> texts = overviewTexts();
-	const std::size_t        index = std::min(overviewPage_, texts.size() - 1);
-	View                     result;
-	if (texts.size() > 1) {
-		result.page.heading = std::format("Page {} / {}", index + 1, texts.size());
+	std::vector<std::vector<TextLine>> pages = overviewLines();
+	const std::size_t                  index = std::min(overviewPage_, pages.size() - 1);
+	View                               result;
+	if (pages.size() > 1) {
+		result.page.heading = std::format("Page {} / {}", index + 1, pages.size());
 	}
-	result.page.text = std::move(texts[index]);
+	result.page.lines = std::move(pages[index]);
 	const bool levelUp = canAssign();
 	if (levelUp) {
 		result.add(kLevelUp, Open{ .screen = Screen::LevelUp, .group = {}, .page = 0 });
 	}
-	if (index + 1 < texts.size()) {
+	if (index + 1 < pages.size()) {
 		result.add(kNext, Open{ .screen = Screen::Stats, .group = {}, .page = index + 1 });
 	}
 	if (index > 0) {
@@ -346,7 +362,7 @@ StatBoxModel::View StatBoxModel::listView(View items, Open back, std::string_vie
 	View result;
 	result.page.layout = PageLayout::List;
 	result.page.heading = count > 1 ? partTitle(title, index, count) : std::string(unpagedTitle);
-	result.page.text = freePointsText(service_.pendingPoints());
+	result.page.lines = { freePointsLine(service_.pendingPoints()) };
 	const Part shown = part(n, count, index);
 	for (std::size_t item = shown.first; item < shown.first + shown.size; ++item) {
 		result.page.buttons.push_back(std::move(items.page.buttons[item]));
@@ -370,30 +386,35 @@ std::vector<StatId> StatBoxModel::assignableStats() const
 	return result;
 }
 
-std::vector<std::string> StatBoxModel::overviewTexts() const
+std::vector<std::vector<TextLine>> StatBoxModel::overviewLines() const
 {
 	const std::vector<StatId> stats = service_.registry().activeStats();
 	OverviewPages             pages(layout_.linesPerPage);
 	for (const std::string& group : groupsOf(stats)) {
 		pages.add(group, sectionLines(group, stats));
 	}
-	return pages.texts();
+	return pages.pages();
 }
 
-std::vector<std::string> StatBoxModel::sectionLines(const std::string& group, const std::vector<StatId>& stats) const
+std::vector<TextLine> StatBoxModel::sectionLines(const std::string& group, const std::vector<StatId>& stats) const
 {
+	std::vector<TextLine> lines;
 	if (const auto provided = providedLines_.find(group); provided != providedLines_.end()) {
-		return provided->second;
+		for (const std::string& line : provided->second) {
+			lines.push_back(nameOnly(line));
+		}
+		return lines;
 	}
-	std::vector<std::string> lines;
-	const double             r = service_.r();
+	const double r = service_.r();
 	for (const StatId& stat : stats) {
 		const auto reading = service_.read(service_.player(), stat);
 		if (!reading || groupOf(stat) != group) {
 			continue;
 		}
-		lines.push_back(std::format("{} {} ({} / {} XP)", label(stat), valueText(reading->effective),
-			valueText(reading->xp), costText(cost(r, reading->active))));
+		TextLine line = label(stat);
+		line.rest += std::format(" {} ({} / {} XP)", valueText(reading->effective), valueText(reading->xp),
+			costText(cost(r, reading->active)));
+		lines.push_back(std::move(line));
 	}
 	return lines;
 }
@@ -411,10 +432,13 @@ std::optional<std::string> StatBoxModel::displayName(const StatId& stat) const
 	return it != tables_.stats.end() ? it->second.displayName : std::nullopt;
 }
 
-std::string StatBoxModel::label(const StatId& stat) const
+TextLine StatBoxModel::label(const StatId& stat) const
 {
 	const auto name = displayName(stat);
-	return name ? std::format("{} ({})", *name, shortName(stat)) : shortName(stat);
+	if (!name) {
+		return nameOnly(shortName(stat));
+	}
+	return TextLine{ .name = *name, .rest = std::format(" ({})", shortName(stat)) };
 }
 
 Button StatBoxModel::statButton(const StatId& stat) const
@@ -422,10 +446,10 @@ Button StatBoxModel::statButton(const StatId& stat) const
 	const auto name = displayName(stat);
 	const auto reading = service_.read(service_.player(), stat);
 	if (!reading) {
-		return Button{ .text = label(stat), .row = StatRow{ .button = shortName(stat), .detail = name.value_or("") } };
+		return Button{ .text = joined(label(stat)), .row = StatRow{ .button = shortName(stat), .detail = name.value_or("") } };
 	}
 	const std::string value = valueText(reading->effective);
-	return Button{ .text = std::format("{} {}", label(stat), value),
+	return Button{ .text = std::format("{} {}", joined(label(stat)), value),
 		.row = StatRow{ .button = shortName(stat), .detail = name ? std::format("{}: {}", *name, value) : value } };
 }
 

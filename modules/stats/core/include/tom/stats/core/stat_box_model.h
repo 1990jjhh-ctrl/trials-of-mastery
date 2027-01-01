@@ -23,6 +23,18 @@
 namespace tom::stats
 {
 
+// A line of text. When it is too wide for the menu, the name loses its end and
+// the rest stays (ST-24), e.g. "Charisma" and " (CHA) 12 (40 / 100 XP)". A
+// group's name and a provider's line (ST-26) are all name (Stats plan,
+// assumption 21).
+struct TextLine
+{
+	std::string name;
+	std::string rest;
+
+	bool operator==(const TextLine&) const = default;
+};
+
 // A stat's row in a list of the stat menu (ST-21): its short name on the
 // button and its full name and value next to it, e.g. "CHA" and
 // "Charisma: 12". A stat without a display name has only the value there
@@ -55,9 +67,9 @@ struct Page
 	PageLayout layout = PageLayout::Columns;
 	// E.g. "Page 2 / 3" or "Warrior (1 / 2)", or empty. It does not count
 	// toward the lines per page (Stats plan, assumption 21).
-	std::string         heading;
-	std::string         text;  // the sections, or "Free points: 3"
-	std::vector<Button> buttons;
+	std::string           heading;
+	std::vector<TextLine> lines;  // the sections, or "Free points: 3"
+	std::vector<Button>   buttons;
 	// The index of the button that Escape and the gamepad's B press (ST-24):
 	// "Back" in a list, "Cancel" or "OK" on the overview. The message box
 	// does not use it; there the game picks the button (Stats plan,
@@ -227,18 +239,19 @@ private:
 	// The active stats that take free points (ST-2).
 	[[nodiscard]] std::vector<StatId> assignableStats() const;
 
-	// The texts of the overview pages: the sections of the active stats.
-	[[nodiscard]] std::vector<std::string> overviewTexts() const;
+	// The lines of each overview page: the sections of the active stats.
+	[[nodiscard]] std::vector<std::vector<TextLine>> overviewLines() const;
 	// The provider's lines of the group, or the lines of its stats among
 	// stats.
-	[[nodiscard]] std::vector<std::string> sectionLines(const std::string& group, const std::vector<StatId>& stats) const;
+	[[nodiscard]] std::vector<TextLine> sectionLines(const std::string& group, const std::vector<StatId>& stats) const;
 
 	// The short name, or the name without the namespace (ST-24).
 	[[nodiscard]] std::string shortName(const StatId& stat) const;
 	// The display name, if the stats table has one.
 	[[nodiscard]] std::optional<std::string> displayName(const StatId& stat) const;
-	// "<display name> (<short name>)", or the short name alone (ST-24).
-	[[nodiscard]] std::string label(const StatId& stat) const;
+	// "<display name> (<short name>)", or the short name alone (ST-24). The
+	// bracket is the rest of the line.
+	[[nodiscard]] TextLine label(const StatId& stat) const;
 	// The label and the effective value, and the same as a row; without the
 	// value when the player has none to read.
 	[[nodiscard]] Button statButton(const StatId& stat) const;
