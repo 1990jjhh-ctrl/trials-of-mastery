@@ -8,6 +8,7 @@
 
 #include "tom/stats/core/skill_xp.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -19,6 +20,7 @@ namespace RE
 class ActiveEffect;
 class Actor;
 class ButtonEvent;
+class GFxMovieView;
 class HitData;
 class MessageBoxData;
 class TESObjectREFR;
@@ -29,6 +31,7 @@ namespace tom::stats
 {
 struct KeyContext;
 struct MessageBox;
+struct MenuView;
 
 // Hooks for the in-game checks (modules/stats/tests/ingame/). Only a test build
 // has them (CMake option TOM_STATS_TEST_HOOKS, TestHooks.cpp); in every other
@@ -99,6 +102,22 @@ void testLogBoxUnanswered(std::string_view name);
 // Logs a key or gamepad button that goes down, with its SKSE key code: every one
 // in the skills menu or while a message box waits.
 void testLogKey(const RE::ButtonEvent& button, std::uint32_t keyCode, const KeyContext& context);
+
+// Log what the stat menu (StatMenu.h) does: the panel's size after FitPages()
+// got this many arguments, the page on screen with the button highlighted, and a
+// press that counts, with the time since the page appeared and the mouse's place
+// on the stage of 1280x720.
+void testLogMenuFit(const MenuView& view, std::size_t arguments, const RE::GFxMovieView& movie);
+void testLogMenuPage(const MenuView& view, const RE::GFxMovieView& movie);
+void testLogMenuAnswer(std::size_t button, std::chrono::milliseconds shownFor, const RE::GFxMovieView& movie);
+
+// Registers the stat menu and keys that open it with boxes of the test's own,
+// each a StatBoxModel over stats of its own, so they change nothing of the
+// player's. The keys work while the skills menu or the stat menu is open: 1 to 8
+// open the boxes that TestStatMenu.cpp describes, U asks for boxes 1 and 2 right
+// after each other, N queues a message box of the game, and H makes the game
+// hide the stat menu, without a press. Call once, at kDataLoaded.
+void testRegisterStatMenu();
 
 // The most buttons of a stat box page: `asked`, or what the test command
 // "buttons" set.

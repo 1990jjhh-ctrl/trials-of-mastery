@@ -250,7 +250,7 @@ private:
 	[[nodiscard]] View statItems(std::vector<StatId> stats) const;
 	// The pages of the list of items on the current screen: each has its
 	// items, then "Next" if a page follows, then "Back", which opens back from
-	// the first page. The text names the free points; the heading is
+	// the first page. The line names the free points; the heading is
 	// "<title> (<i> / <k>)" when the list has pages, or else unpagedTitle.
 	[[nodiscard]] std::vector<View> listViews(View items, const Open& back, std::string_view title, std::string_view unpagedTitle) const;
 

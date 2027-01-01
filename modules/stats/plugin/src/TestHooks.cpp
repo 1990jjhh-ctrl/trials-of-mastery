@@ -7,6 +7,7 @@
 #include "HookSites.h"
 #include "MessageBox.h"
 #include "Service.h"
+#include "StatMenu.h"
 
 #include "tom/stats/core/code_scan.h"
 #include "tom/stats/core/kept_record.h"
@@ -816,6 +817,28 @@ std::string keyed(const std::map<std::string, std::int32_t>& amounts)
 	return text;
 }
 
+// "900x479", the panel of the stat menu's movie.
+std::string panelText(const RE::GFxMovieView& movie)
+{
+	return std::format("{}x{}", movie.GetVariableDouble("_root.panelSize.width"),
+		movie.GetVariableDouble("_root.panelSize.height"));
+}
+
+std::string_view changeText(PageChange change)
+{
+	switch (change) {
+	case PageChange::Opened:
+		return "opened";
+	case PageChange::Turned:
+		return "turned";
+	case PageChange::PointSpent:
+		return "point spent";
+	case PageChange::Unchanged:
+		return "unchanged";
+	}
+	return "?";
+}
+
 // One line per stat, then the contributions.
 std::vector<std::string> describePlayer(const StatsService& service)
 {
@@ -999,6 +1022,31 @@ void testLogKey(const RE::ButtonEvent& button, std::uint32_t keyCode, const KeyC
 	SKSE::log::info("Test key: {} down, user event '{}'; skills menu {}, typing {}, message box waiting {}", keyCode,
 		button.GetUserEvent().c_str(), context.skillsMenuOpen ? "open" : "closed", context.typing,
 		context.messageBoxWaiting);
+}
+
+void testLogMenuFit(const MenuView& view, std::size_t arguments, const RE::GFxMovieView& movie)
+{
+	SKSE::log::info("Test menu: FitPages with {} pages, {} arguments: panel {}", view.all.size(), arguments,
+		panelText(movie));
+}
+
+void testLogMenuPage(const MenuView& view, const RE::GFxMovieView& movie)
+{
+	const Page& page = view.page;
+	std::string buttons;
+	for (std::size_t i = 0; i < page.buttons.size(); ++i) {
+		const auto& button = page.buttons[i];
+		buttons += std::format("{}{} \"{}\"", i == 0 ? "" : ", ", i, button.row ? button.row->button : button.text);
+	}
+	SKSE::log::info("Test menu: {} \"{}\" ({}), {} lines, buttons {}; highlight on {}, panel {}, on thread {}",
+		page.layout == PageLayout::List ? "list" : "overview", page.heading, changeText(view.change), page.lines.size(),
+		buttons, movie.GetVariableDouble("_root.focused"), panelText(movie), REX::W32::GetCurrentThreadId());
+}
+
+void testLogMenuAnswer(std::size_t button, std::chrono::milliseconds shownFor, const RE::GFxMovieView& movie)
+{
+	SKSE::log::info("Test menu: button {} counts, {} ms after the page appeared, mouse at {} {}", button,
+		shownFor.count(), movie.GetVariableDouble("_root._xmouse"), movie.GetVariableDouble("_root._ymouse"));
 }
 
 std::size_t testMaxButtons(std::size_t asked)
