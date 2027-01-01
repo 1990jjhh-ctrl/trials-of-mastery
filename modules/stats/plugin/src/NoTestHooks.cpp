@@ -4,6 +4,7 @@
 
 #include "tom/stats/core/kept_record.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 
@@ -53,6 +54,16 @@ void testLogBoxAnswer(std::string_view /*name*/, std::size_t /*button*/) {}
 void testLogBoxUnanswered(std::string_view /*name*/) {}
 
 void testLogKey(const RE::ButtonEvent& /*button*/, std::uint32_t /*keyCode*/, const KeyContext& /*context*/) {}
+
+void testLogMenuFit(const MenuView& /*view*/, std::size_t /*arguments*/, const RE::GFxMovieView& /*movie*/) {}
+
+void testLogMenuPage(const MenuView& /*view*/, const RE::GFxMovieView& /*movie*/) {}
+
+void testLogMenuAnswer(std::size_t /*button*/, std::chrono::milliseconds /*shownFor*/,
+	const RE::GFxMovieView& /*movie*/)
+{}
+
+void testRegisterStatMenu() {}
 
 std::size_t testMaxButtons(std::size_t asked)
 {

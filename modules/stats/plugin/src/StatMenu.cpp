@@ -1,6 +1,7 @@
 #include "StatMenu.h"
 
 #include "HookSites.h"
+#include "TestHooks.h"
 
 #include <array>
 #include <chrono>
@@ -293,6 +294,7 @@ bool StatMenu::showInMovie(MenuView view)
 		if (!call("_root.FitPages", pages)) {
 			return false;
 		}
+		testLogMenuFit(view, pages.size(), *uiMovie);
 	}
 	const auto                focus = opens ? 0 : keptFocus(view.page);
 	std::vector<RE::GFxValue> args{ RE::GFxValue(static_cast<double>(focus)) };
@@ -301,6 +303,7 @@ bool StatMenu::showInMovie(MenuView view)
 		return false;
 	}
 	shownAt_ = std::chrono::steady_clock::now();
+	testLogMenuPage(view, *uiMovie);
 	page_ = std::move(view.page);
 	change_ = view.change;
 	return true;
@@ -348,6 +351,7 @@ void StatMenu::answer(std::size_t button)
 	if (!callbacks_ || failed_) {
 		return;  // the menu is closing
 	}
+	testLogMenuAnswer(button, shownFor(), *uiMovie);
 	const auto callbacks = std::exchange(callbacks_, std::nullopt);
 	if (auto next = nextAfter(*callbacks, button)) {
 		callbacks_ = std::move(next->callbacks);

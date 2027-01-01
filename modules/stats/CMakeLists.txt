@@ -118,7 +118,7 @@ if(TOM_BUILD_PLUGIN)
     # plugin-test preset only, never for a release.
     option(TOM_STATS_TEST_HOOKS "Build the Stats plugin with the hooks of the in-game checks" OFF)
     if(TOM_STATS_TEST_HOOKS)
-        target_sources(tom_stats_plugin PRIVATE plugin/src/TestHooks.cpp)
+        target_sources(tom_stats_plugin PRIVATE plugin/src/TestHooks.cpp plugin/src/TestStatMenu.cpp)
     else()
         target_sources(tom_stats_plugin PRIVATE plugin/src/NoTestHooks.cpp)
     endif()
