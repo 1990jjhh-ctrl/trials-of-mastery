@@ -1780,13 +1780,19 @@ Three tasks, all after C7a, each **parallel** with the others except for the pla
   - 15 lines on one of several pages, with the heading (900×531), and 15 lines on a single page, without it and with the text at the top (900×479, calculated in S11);
   - a list with a heading shows it and the free points (assumption 21);
   - two `showStatMenu()` in a row, before the menu opens, and one more while it is open: one menu with the first view, the others refused and logged, none of their callbacks called;
-  - after a point is spent, the highlight and the panel stay, with the keyboard and with the mouse;
+  - after a point is spent, the highlight and the panel stay, with the keyboard, with the mouse, and with the keyboard while the mouse rests on another row;
+  - an overview of so many pages that `FitPages()` gets well over 100 arguments;
   - the pause: a double click and a double Return on "Level Up", and a double click on "Back" on the second page of a list, with 0.1 s and with 0.3 s between the presses (gaps read from the log), spend no point; two clicks on "Next" 0.3 s apart both count. S11 did not reach 0.3 s;
   - every button by mouse and by keyboard, Escape on each layout; the skills menu behind does not react, and is usable afterwards;
   - the Journal key opens nothing over the menu;
   - with SkyUI, and with the vanilla files overlaid; over a CSF skill menu, as S11 found;
   - a missing file, a cut-off one and another valid movie: each is logged and calls `failed`, a message box opens from there, no crash;
   - Manual checks by the user: a real gamepad, B included; the game with SkyUI switched off; other resolutions than the bridge can set.
+- **Also here,** from the reviews of U3a (#90) and C9f (#91); how they are solved is our choice:
+  - In [DoAction.as](../../modules/stats/menu/scripts/frame_1/DoAction.as), `onPress` moves the highlight to the clicked row before it reports the press. Otherwise a click after the keys moved the highlight away leaves it on the other row.
+  - The plugin checks the focus index that it gives to `ShowPage()` and the index that `press` reports: the movie ignores a focus that the page does not have, and Return then reports -1.
+  - [.editorconfig](../../.editorconfig) gets entries for `*.as` and `*.xml`, as the files are now.
+  - A unit test that C9f lacks, in [stat_box_model_test.cpp](../../modules/stats/tests/unit/stat_box_model_test.cpp): a list opened from the second overview page, then a claim, gives the overview's `Page 2 / 2`. The core's code stays as it is.
 - **Depends on:** U3a, C9f and S11, all done; the user approved S11's result.
 
 #### U4 The stat box in the stat menu
