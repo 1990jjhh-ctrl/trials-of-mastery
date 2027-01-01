@@ -138,4 +138,7 @@ if(TOM_BUILD_PLUGIN)
         USE_ADDRESS_LIBRARY
     )
     tom_enable_warnings(tom_stats_plugin)
+    # The stat menu's movie, which the repository holds built (menu/build-swf.sh),
+    # in the package folder's layout (docs/stats/PLAN.md, assumption 2).
+    install(FILES menu/stat-menu.swf DESTINATION Interface/trials-of-mastery COMPONENT trials-of-mastery)
 endif()
