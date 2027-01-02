@@ -22,6 +22,7 @@ class Actor;
 class ButtonEvent;
 class GFxMovieView;
 class HitData;
+class MenuCursor;
 class MessageBoxData;
 class TESObjectREFR;
 class TESObjectWEAP;
@@ -100,24 +101,29 @@ void testLogBoxAnswer(std::string_view name, std::size_t button);
 void testLogBoxUnanswered(std::string_view name);
 
 // Logs a key or gamepad button that goes down, with its SKSE key code: every one
-// in the skills menu or while a message box waits.
+// in the skills menu, in the stat menu or while a message box waits. The stat
+// menu counts as a message box that waits.
 void testLogKey(const RE::ButtonEvent& button, std::uint32_t keyCode, const KeyContext& context);
 
-// Log what the stat menu (StatMenu.h) does: the panel's size after FitPages()
-// got this many arguments, the page on screen with the button highlighted, and a
-// press that counts, with the time since the page appeared and the mouse's place
+// Log what the stat menu (StatMenu.h) does: the mouse's place that the movie got
+// as the menu opened, next to the game's cursor; the panel's size after FitPages()
+// got this many arguments, the page on screen with the button highlighted and
+// its texts, and a press that counts, with the time since the page appeared and the mouse's place
 // on the stage of 1280x720.
+void testLogMenuMouse(const RE::MenuCursor& cursor, const RE::GFxMovieView& movie);
 void testLogMenuFit(const MenuView& view, std::size_t arguments, const RE::GFxMovieView& movie);
 void testLogMenuPage(const MenuView& view, const RE::GFxMovieView& movie);
 void testLogMenuAnswer(std::size_t button, std::chrono::milliseconds shownFor, const RE::GFxMovieView& movie);
 
-// Registers the stat menu and keys that open it with boxes of the test's own,
-// each a StatBoxModel over stats of its own, so they change nothing of the
-// player's. The keys work while the skills menu or the stat menu is open: 1 to 8
-// open the boxes that TestStatMenu.cpp describes, U asks for boxes 1 and 2 right
-// after each other, N queues a message box of the game, and H makes the game
-// hide the stat menu, without a press. Call once, at kDataLoaded.
-void testRegisterStatMenu();
+// Registers keys that open the stat menu with boxes of the test's own, each a
+// StatBoxModel over stats of its own, so they change nothing of the player's.
+// The keys work while the skills menu or the stat menu is open: 1 to 8 open the
+// boxes that TestStatMenu.cpp describes, U asks for boxes 1 and 2 right after
+// each other, N queues a message box of the game, and H makes the game hide the
+// stat menu, without a press. L does change the player: it calls
+// handlePlayerLevelUp() (LevelUps.h) for one level-up, as the hook does, without
+// the level itself. Call once, at kDataLoaded.
+void testRegisterMenuKeys();
 
 // The most buttons of a stat box page: `asked`, or what the test command
 // "buttons" set.
@@ -171,6 +177,8 @@ void testRegisterCsfCommands();
 // - "skill-id": CSF skills' IDs cannot be read.
 // - "level-ups": no level-up is the last of its batch (LevelUps.cpp), as when
 //   the skills menu closes between two of them.
+// - "menu-hide": the first request to close the stat menu is lost, as when the
+//   game's queue for the UI is full (StatMenu.cpp).
 
 // The Address Library file to check in place of `real`.
 [[nodiscard]] std::filesystem::path testAddressLibrary(const std::filesystem::path& real);
@@ -196,4 +204,7 @@ struct TrampolineMemory
 [[nodiscard]] bool testHidesSkillIds();
 
 [[nodiscard]] bool testHoldsLevelUps();
+
+// Whether this request to close the stat menu is lost.
+[[nodiscard]] bool testLosesMenuHide();
 }

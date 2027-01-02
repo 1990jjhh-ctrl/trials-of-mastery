@@ -55,6 +55,8 @@ void testLogBoxUnanswered(std::string_view /*name*/) {}
 
 void testLogKey(const RE::ButtonEvent& /*button*/, std::uint32_t /*keyCode*/, const KeyContext& /*context*/) {}
 
+void testLogMenuMouse(const RE::MenuCursor& /*cursor*/, const RE::GFxMovieView& /*movie*/) {}
+
 void testLogMenuFit(const MenuView& /*view*/, std::size_t /*arguments*/, const RE::GFxMovieView& /*movie*/) {}
 
 void testLogMenuPage(const MenuView& /*view*/, const RE::GFxMovieView& /*movie*/) {}
@@ -63,7 +65,7 @@ void testLogMenuAnswer(std::size_t /*button*/, std::chrono::milliseconds /*shown
 	const RE::GFxMovieView& /*movie*/)
 {}
 
-void testRegisterStatMenu() {}
+void testRegisterMenuKeys() {}
 
 std::size_t testMaxButtons(std::size_t asked)
 {
@@ -110,6 +112,11 @@ bool testHidesSkillIds()
 }
 
 bool testHoldsLevelUps()
+{
+	return false;
+}
+
+bool testLosesMenuHide()
 {
 	return false;
 }

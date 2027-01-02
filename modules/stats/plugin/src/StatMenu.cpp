@@ -45,6 +45,7 @@ constexpr std::array kMenuIds{
 	REL::ID{ 82411 },   // BSScaleformManager::FileExists()
 	REL::ID{ 402776 },  // BSInputDeviceManager::GetSingleton(), in IMenu::RefreshPlatform()
 	REL::ID{ 400446 },  // InterfaceStrings::GetSingleton(), there too
+	REL::ID{ 403551 },  // MenuCursor::GetSingleton()
 };
 
 struct Request
@@ -230,9 +231,16 @@ private:
 		}
 		request->view.change = PageChange::Opened;  // the movie has no panel yet
 		callbacks_ = std::move(request->callbacks);
+		if (usable_) {
+			placeMouse();
+		}
 		failed_ = !usable_ || !show(std::move(request->view));
 		return !failed_;
 	}
+
+	// Tells the movie where the mouse is, which the game does only once it moves:
+	// a click before that would be lost.
+	void placeMouse();
 
 	// Shows the view in place of the last one; false, logged, if that fails.
 	bool show(MenuView view)
@@ -256,6 +264,8 @@ private:
 
 	void press(double number);
 	void answer(std::size_t button);
+	// Asks the game to close the menu, which it does later.
+	void close();
 
 	static StatMenu& of(const RE::FxDelegateArgs& args)
 	{
@@ -274,6 +284,8 @@ private:
 
 	bool usable_ = false;
 	bool failed_ = false;
+	// Whether the game has been asked to close the menu.
+	bool closing_ = false;
 	// Those of the view shown, until one of them is called.
 	std::optional<MenuCallbacks> callbacks_;
 
@@ -282,6 +294,22 @@ private:
 	// When the page appeared.
 	std::chrono::steady_clock::time_point shownAt_;
 };
+
+void StatMenu::placeMouse()
+{
+	const auto* const cursor = RE::MenuCursor::GetSingleton();
+	if (cursor == nullptr) {
+		return;
+	}
+	// The game passes a movement on with the same numbers (52243, 82703).
+	const auto& position = cursor->GetRuntimeData();
+	uiMovie->NotifyMouseState(position.cursorPosX, position.cursorPosY, 0);
+	// The movie takes the position over only as it advances (83913). Before the
+	// first page, so that the page sees a mouse that rests, and the highlight
+	// stays on the first button.
+	uiMovie->Advance(0.0F);
+	testLogMenuMouse(*cursor, *uiMovie);
+}
 
 bool StatMenu::showInMovie(MenuView view)
 {
@@ -348,8 +376,14 @@ void StatMenu::press(double number)
 
 void StatMenu::answer(std::size_t button)
 {
-	if (!callbacks_ || failed_) {
-		return;  // the menu is closing
+	if (closing_) {
+		// The game loses the request while its queue is full (13631), and the menu
+		// would stay open. A second one changes nothing: the menu is gone by then.
+		close();
+		return;
+	}
+	if (!callbacks_) {
+		return;  // `pressed` runs, and can still show a view
 	}
 	testLogMenuAnswer(button, shownFor(), *uiMovie);
 	const auto callbacks = std::exchange(callbacks_, std::nullopt);
@@ -360,7 +394,17 @@ void StatMenu::answer(std::size_t button)
 			return;
 		}
 	}
-	RE::UIMessageQueue::GetSingleton()->AddMessage(kStatMenuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
+	close();
+}
+
+void StatMenu::close()
+{
+	if (std::exchange(closing_, true)) {
+		SKSE::log::info("Stat menu: a press while it closes; the game is asked again to close it");
+	}
+	if (!testLosesMenuHide()) {
+		RE::UIMessageQueue::GetSingleton()->AddMessage(kStatMenuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
+	}
 }
 
 // Takes the request for the menu, and returns whether the game must open it.
